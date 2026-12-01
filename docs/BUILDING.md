@@ -1,0 +1,54 @@
+# Building Inkling from source
+
+Inkling is plain Lua. `build.sh` bundles `src/` into `index.lua`, runs the tests, lints for the
+reader's Lua 5.5, and packs `inkling.xtapp`.
+
+```
+inkling/
+├── src/            the app (Lua)
+├── tests/          offline tests (Python + lupa, Lua 5.4)
+├── docs/           user guide, this page, screenshots
+├── bundle.py       src/ -> index.lua
+├── build.sh        bundle, test, lint, pack
+└── manifest.json   app id, version, permissions
+```
+
+You need:
+
+- Python 3.10+ with `cryptography` and `lupa`: `pip install cryptography lupa`
+- A copy of [touch-licorice-apps](https://github.com/omer-faruq-xteink/touch-licorice-apps)
+  for its packer (`xtpack.py`) and Lua 5.5 linter.
+
+```bash
+git clone https://github.com/omer-faruq-xteink/touch-licorice-apps
+export INKLING_TOOLS=$PWD/touch-licorice-apps
+export INKLING_PYTHON=python3
+bash build.sh
+```
+
+The tests run offline under Lua 5.4: `python3 tests/test_logic.py` (filtering, grouping, focus,
+insights) and `python3 bundle.py && python3 tests/test_smoke.py` (the whole app against a fake reader and a fake iPhone).
+
+| File | What it does |
+|---|---|
+| `src/logic.lua` | Notification parsing, filtering, grouping, focus, insights (no drawing) |
+| `src/link.lua` | The Bluetooth link to the iPhone: pairing, reconnecting, the request queue |
+| `src/ui.lua` | Every screen, in portrait and landscape |
+| `src/faces.lua` | The clock faces |
+| `src/main.lua` | Wires it together: state, input, calendar fetching |
+| `src/cal.lua` | Dates, text layout and the iCal reader (from touch-licorice-apps' Calendar app) |
+| `tests/test_logic.py` | 45 tests of `logic.lua`: parsing, filtering, grouping, focus, insights |
+| `tests/test_smoke.py` | 26 checks running the whole bundled app against a fake reader and iPhone |
+| `bundle.py` | Joins `src/*.lua` into `index.lua` (the reader can't load separate modules) |
+| `build.sh` | Bundle, test, lint, pack, and copy to a mounted reader |
+| `manifest.json` | App id, name, version, firmware API level and permissions |
+
+## Making a release
+
+1. Bump `version` in `manifest.json` and add an entry to `CHANGELOG.md`.
+2. Run `bash build.sh` (tests, lint and packing must all pass).
+3. Commit, push, then publish the package:
+
+```bash
+gh release create v1.0.1 inkling.xtapp --title "Inkling 1.0.1" --notes "What changed"
+```

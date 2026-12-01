@@ -1,0 +1,10 @@
+{
+  "app_id": "inkling",
+  "display_name": "Inkling",
+  "version": "1.0.1",
+  "author": "Inkling contributors",
+  "description": "Do I need my phone right now? Your iPhone notifications, people first, on your reader, so the phone can stay locked.",
+  "entry": "index.lua",
+  "api": "2.38",
+  "permissions": ["ble", "net"]
+}

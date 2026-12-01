@@ -1,0 +1,190 @@
+# Inkling user guide
+
+Everything you need to install Inkling, pair your iPhone and get the most out of it.
+New here? The [quick start](../README.md#quick-start) gets you running in about 10 minutes.
+
+- [What you need](#what-you-need)
+- [1. Install Inkling](#1-install-inkling)
+- [2. Pair your iPhone (once)](#2-pair-your-iphone-once)
+- [3. Using Inkling](#3-using-inkling)
+- [Privacy](#privacy)
+- [Known limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+
+## What you need
+
+| | |
+|---|---|
+| **Reader** | Xteink X4 Pro (the only model Inkling has been tested on) |
+| **Firmware** | Stock XTOS Licorice, build **26113003 or newer**. Check under Settings → About. |
+| **Phone** | An **iPhone**. Inkling reads notifications through Apple's notification service for accessories; Android has no equivalent, so on Android only the clock works. |
+| **One-time setup app** | **nRF Connect for Mobile** (free, by Nordic Semiconductor) from the App Store, used once for pairing |
+| **To install** | A USB cable for the reader and a computer |
+
+## 1. Install Inkling
+
+1. Download `inkling.xtapp` from the [latest release](https://github.com/aarondolan/inkling/releases/latest).
+2. Connect the reader to your computer and choose **USB mode** on the reader.
+3. Copy `inkling.xtapp` to the **root** of the reader's SD card (not into a folder).
+4. Eject the reader.
+5. On the reader, open **All Files**, set the filter to **All** (other filters hide app packages),
+   tap `inkling.xtapp`, then confirm **Install this package?**.
+
+**If you haven't used community apps before**, turn on the app menu once:
+**Settings → About**, then tap **Model** ten times. Installed apps then appear under
+**≡ → Ink App**.
+
+## 2. Pair your iPhone (once)
+
+Inkling needs to pair with your iPhone once. After that it reconnects by itself.
+
+1. On the reader, open **≡ → Ink App → Inkling**. The first time, it shows **Pair your iPhone**.
+2. On the iPhone, open **nRF Connect** and go to the **Peripheral** tab.
+3. Tap **Add Advertiser**, then **Add Service**. In the box at the bottom (it shows a number
+   like `1829`), type **`ABCD`** and tap **Save**.
+4. Back on the Peripheral tab, switch the advertiser **on**. **Keep nRF Connect open on screen.**
+5. On the reader, tap **Pair**.
+6. When the iPhone asks to pair, tap **Pair**.
+7. Wait for **Paired.** Inkling then connects and shows the clock.
+
+You can now turn the advertiser off and delete nRF Connect if you like.
+
+**After pairing**, check one setting on the iPhone: **Settings → Bluetooth**, tap the **ⓘ** next to
+the reader (it may be listed as **nimble**), and make sure **Share System Notifications** is
+on, if your iPhone shows that option.
+
+## 3. Using Inkling
+
+### The home screen
+
+| You see | It means |
+|---|---|
+| The clock and **Nothing needs you.** | Nobody is waiting on you. You can leave the phone alone. |
+| **2 people need you** and their names | Messages from people, newest first. Tap one to see everything they sent. |
+| **Checking your phone…** | Inkling just connected and is sorting what's on your phone (a few seconds). |
+| **Couldn't read 1 notification** | Something arrived that Inkling couldn't read. Check your phone when you can. |
+| Grey stripes and **Can't see your phone** | The connection dropped. Inkling retries every 30 seconds; tap **Try now** to retry at once. |
+| Someone **is calling** | Tap **Answer** or **Decline**. Answering picks up on your iPhone. |
+
+At the bottom: **Live from your iPhone** means the connection is up, **Focus** starts a focus
+session, and **Refresh** reconnects and reloads. The **middle side button** also refreshes.
+
+### A person's messages
+
+<img src="images/person.png" width="240" alt="A person's messages" align="right">
+
+Tap a person to see their messages with times, then:
+
+- **Mark as seen**: clears them from the home screen. A new message brings them back.
+- **Always show [name]**: they always count as needing you, even during focus.
+- **[name] can wait**: they move to "can wait" from now on.
+- **Hide everything from [app]**: that app never shows again (undo in Rules).
+- **Dismiss on iPhone**: clears the notification on the phone too.
+
+Long-pressing a person on the home screen marks them as seen.
+
+### Can wait
+
+<img src="images/can-wait.png" width="240" alt="Can wait, grouped by app" align="right">
+
+Tap **N can wait, from N apps** on the home screen. Notifications that can wait are grouped by
+app. Tap an app to see them. At the bottom:
+
+- **Rules**: everything you set with Always show, Can wait and Hide. Tap a rule to remove it.
+- **Display**: clock face and screen orientation.
+- **Insights**: which apps interrupt you most.
+
+### What counts as "needs you"
+
+- Calls, missed calls and voicemail.
+- Messages and WhatsApp from **saved contacts** (texts from numbers and short codes can wait).
+- Slack direct messages (channel messages, including mentions in channels, can wait).
+- Anyone you set to **Always show**.
+
+Messages older than two hours, or marked as seen, move to **Earlier** under "can wait".
+Reddit, Instagram, TikTok, Facebook, Apple News, Kalshi and anything iOS files as news are
+hidden. Use **Always show** or Rules to change any of this.
+
+### Focus
+
+Tap **Focus** at the bottom of the home screen and choose 25 minutes, 1 hour, 2 hours or until
+18:00. While focusing, only calls, missed calls, voicemail and your **Always show** people get
+through. The clock page shows **Focusing until 14:40** and how many people are waiting. Tap
+**End focus** to see them.
+
+### Insights
+
+**Can wait → Insights** lists how many notifications each app sent today, with the week's total.
+Tap an app, then **Hide**, to stop seeing it. Inkling counts notifications that arrive while it is
+connected.
+
+### Clock faces and orientation
+
+**Can wait → Display** lets you choose:
+
+- **Clock**: Analog, Roman, Station, Words, Digits, Stack, Bars, Dots, Pixel, Handheld, Quest,
+  Neon, Glitch or HUD. You can also **long-press the clock** to step through them.
+- **Screen**: Portrait, Landscape, or either one flipped, for standing the reader on a desk.
+
+### Your calendar
+
+Calendar alerts from your iPhone (Google Calendar or Apple Calendar) appear under the clock
+automatically, usually about 10 minutes before an event.
+
+To see your **whole day** instead, add your calendar's private iCal address:
+
+1. In Google Calendar on the web: **Settings → your calendar → Integrate calendar → Secret
+   address in iCal format**. Copy it.
+2. Connect the reader in USB mode and create a text file named **`calendar.txt`** in
+   **`XTApps/inkling/files/`** on the SD card, containing just that address.
+3. Make sure the reader has Wi-Fi. Inkling fetches the calendar when it opens and every hour.
+
+Treat that address like a password: anyone who has it can read your calendar.
+
+## Privacy
+
+Inkling has no account, no server and no analytics. Your notifications go straight from your
+iPhone to the reader over Bluetooth and are kept **in memory only**. Message text is never
+written to the SD card.
+
+What Inkling does store, in `XTApps/inkling/files/` on the SD card:
+
+| File | Contains |
+|---|---|
+| `phone.txt` | The Bluetooth address of your paired iPhone |
+| `apps.txt` | App names your iPhone reported (for example "co.example.app → Example") |
+| `rules.txt` | Your Always show / Can wait / Hide choices (app and sender name) |
+| `insights.txt` | Notification counts per app per day, for the last 7 days |
+| `style.txt`, `orientation.txt`, `focus.txt` | Display and focus settings |
+| `calendar.txt` | Your calendar address, only if you add one |
+
+Uninstalling Inkling deletes this folder.
+
+## Known limitations
+
+- **First-time pairing has been tested on one setup.** If pairing doesn't finish, keep nRF
+  Connect's advertiser on and open, then tap **Pair** again. Please open an issue if it still fails.
+- **The app only works while it's open.** Inkling can't watch for notifications while you read
+  a book or while the reader sleeps.
+- **Calendar alerts only.** Without `calendar.txt`, the reader shows events only when your
+  iPhone alerts you about them (usually about 10 minutes before).
+- **Insights count only while connected.** Notifications that arrive while Inkling is closed
+  aren't counted.
+- **Answer and Decline** use the standard iOS accessory call controls; whether they work can
+  depend on the calling app.
+- **Tested on one X4 Pro** with firmware 26113003 and a recent iPhone.
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| **Install failed** | Your firmware may be older than 26113003, or Xteink changed the app key in an update. Update the firmware, or check for a newer Inkling release. |
+| **App error, closed** | Reinstall Inkling. If it keeps happening, please open an issue with your firmware build. |
+| **Pairing says "Not found"** | Make sure the nRF Connect advertiser is on, has the service `ABCD`, and the app is open on screen. |
+| **You forgot the reader on your iPhone** (or reset it) | Open Inkling and pair again: it reconnects and asks the iPhone to pair, even though the reader still remembers the old pairing. |
+| **Can't see your phone** for a long time | Check Bluetooth is on on both. On the iPhone, the reader should be listed as connected (it may be called **nimble**). Tap **Pair again** on the reader if it was forgotten. |
+| **No notifications arrive** | On the iPhone, make sure **Share System Notifications** is on for the reader (Settings → Bluetooth → ⓘ), and that the app's notifications show on your lock screen. |
+| **An app shows a strange name** | Inkling asks your iPhone for the real name the first time it sees an app; it updates a moment later. |
+| **Emoji are missing** | The reader's font has no emoji, so Inkling removes them. |
+| **The screen doesn't rotate** | If you see "This reader didn't rotate.", your firmware doesn't offer rotation to apps. |
+| **Stuck on "Checking your phone…"** | It gives up after 45 seconds at most. For a bug report, create an empty `debug.txt` in `XTApps/inkling/files/`; a status line then appears under "Checking". |
