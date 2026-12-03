@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+- **Music**: an 8-bit cassette player for whatever is playing on the iPhone (Apple Media Service,
+  same pairing): play, pause, skip and volume from the reader or its side buttons.
+- **Player skins**: Cassette, Boombox, Turntable and Hi-Fi. Tap the name at the top, long-press
+  the player, or use Settings → Music player.
+- **Mini controls on the clock**: previous, play/pause and next with the title while music plays.
+- **Settings** on the home screen (Display, Rules, Insights, Pair iPhone), out of the Can wait list.
+- The **Back** button goes back one screen instead of leaving Inkling; on the clock it leaves.
+- **Clock** link on the "needs you" screen: the clock with "Tap to see who"; someone new brings the people back.
+- The home screen's bottom: status line, then Music, Focus, Settings, Refresh.
+- Notifications are routed by the handle the reader reports (the X4 Pro sends numeric handles),
+  so the media service and notifications can share the link.
+
 ## 1.0.1
 
 - Fixed the "can wait" line overlapping the bottom bar on the "people need you" screen when a

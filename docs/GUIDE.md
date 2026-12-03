@@ -66,8 +66,19 @@ on, if your iPhone shows that option.
 | Grey stripes and **Can't see your phone** | The connection dropped. Inkling retries every 30 seconds; tap **Try now** to retry at once. |
 | Someone **is calling** | Tap **Answer** or **Decline**. Answering picks up on your iPhone. |
 
-At the bottom: **Live from your iPhone** means the connection is up, **Focus** starts a focus
-session, and **Refresh** reconnects and reloads. The **middle side button** also refreshes.
+At the bottom: **Live from your iPhone** means the connection is up (while music plays on the
+phone it says **Playing: [song]** instead; tap it for the player). Under it:
+
+- **Music**: the cassette player (below).
+- **Focus**: start a focus session.
+- **Settings**: Display, Rules, Insights and pairing.
+- **Refresh**: reconnect and reload. The **middle side button** also refreshes.
+
+When someone needs you, tap **Clock** (top left) to keep the clock on screen anyway: it reads
+**1 person needs you · Tap to see who**, and tapping that brings the people back. If someone new
+needs you, the people come back by themselves.
+
+The **Back** button goes back one screen; on the clock it leaves Inkling.
 
 ### A person's messages
 
@@ -88,11 +99,35 @@ Long-pressing a person on the home screen marks them as seen.
 <img src="images/can-wait.png" width="240" alt="Can wait, grouped by app" align="right">
 
 Tap **N can wait, from N apps** on the home screen. Notifications that can wait are grouped by
-app. Tap an app to see them. At the bottom:
+app. Tap an app to see them.
 
-- **Rules**: everything you set with Always show, Can wait and Hide. Tap a rule to remove it.
+### Music
+
+Tap **Music** on the home screen for an 8-bit cassette player showing what's playing on your
+iPhone (any app: Music, Spotify, podcasts). The keys on top are rewind, play, fast-forward and
+pause; the one for what the phone is doing is pressed in. The wheel and **VOL-** / **VOL+** set
+the volume. The counter and reels move while the tape plays. Side buttons: **OK** plays or
+pauses, **left/right** skip, **up/down** change the volume.
+
+It uses the same pairing as notifications. Track details arrive when something starts playing;
+tap **Refresh** if the player stays empty while music plays. Long titles may arrive cut short.
+
+**Skins.** The player comes in four looks: **Cassette**, **Boombox** (the speakers turn the
+volume down and up, the tuning dial is the progress), **Turntable** (the arm moves in as the song
+plays, the pitch slider is the volume) and **Hi-Fi** (VU meters and a volume knob). To switch,
+tap the skin's name at the top of the player, long-press the player, or go to
+Settings → Music player.
+
+**On the clock.** While something is playing, the line above Music, Focus, Settings and Refresh
+becomes small controls: previous, play/pause, next, then the title. Tap the title for the player.
+
+### Settings
+
 - **Display**: clock face and screen orientation.
+- **Music player**: the player's skin.
+- **Rules**: everything you set with Always show, Can wait and Hide. Tap a rule to remove it.
 - **Insights**: which apps interrupt you most.
+- **Pair iPhone**: pair again, or pair a different phone.
 
 ### What counts as "needs you"
 
@@ -114,13 +149,13 @@ through. The clock page shows **Focusing until 14:40** and how many people are w
 
 ### Insights
 
-**Can wait → Insights** lists how many notifications each app sent today, with the week's total.
+**Settings → Insights** lists how many notifications each app sent today, with the week's total.
 Tap an app, then **Hide**, to stop seeing it. Inkling counts notifications that arrive while it is
 connected.
 
 ### Clock faces and orientation
 
-**Can wait → Display** lets you choose:
+**Settings → Display** lets you choose:
 
 - **Clock**: Analog, Roman, Station, Words, Digits, Stack, Bars, Dots, Pixel, Handheld, Quest,
   Neon, Glitch or HUD. You can also **long-press the clock** to step through them.

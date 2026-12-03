@@ -11,8 +11,12 @@ VOL="/Volumes/NO NAME"
 "$PY" "$HERE/bundle.py"
 "$PY" "$HERE/tests/test_logic.py" > /tmp/inkling_tests.txt || { cat /tmp/inkling_tests.txt; exit 1; }
 tail -1 /tmp/inkling_tests.txt
+"$PY" "$HERE/tests/test_media.py" > /tmp/inkling_media.txt || { cat /tmp/inkling_media.txt; exit 1; }
+tail -1 /tmp/inkling_media.txt
 "$PY" "$HERE/tests/test_smoke.py" > /tmp/inkling_smoke.txt || { cat /tmp/inkling_smoke.txt; exit 1; }
 tail -1 /tmp/inkling_smoke.txt
+"$PY" "$HERE/tests/test_smoke.py" --numeric > /tmp/inkling_smoke_n.txt || { cat /tmp/inkling_smoke_n.txt; exit 1; }
+tail -1 /tmp/inkling_smoke_n.txt
 "$PY" "$TOOLS/tools/lualint55.py" "$HERE/index.lua"
 "$PY" "$TOOLS/xtpack.py" "$HERE"
 ls -la "$HERE/inkling.xtapp"

@@ -19,6 +19,8 @@ appear. Everything else waits in a list you open when you choose, and attention-
 - **Answer or decline calls** from the reader.
 - **Focus mode:** only calls and the people you choose get through.
 - **Interruptions:** see which apps notify you most, and hide them in one tap.
+- **Music:** an 8-bit player for whatever your iPhone is playing, in four skins (cassette,
+  boombox, turntable, hi-fi), plus play/pause and skip right on the clock.
 - **14 clock faces,** classic to 8-bit to cyberpunk, in portrait or landscape.
 - **Private and offline:** no account, no cloud. Your phone talks to the reader over Bluetooth,
   and message text is never saved.
@@ -44,9 +46,18 @@ You need an **Xteink X4 Pro** on stock firmware **26113003 or newer**, an **iPho
 That's it: the clock appears with **Live from your iPhone** at the bottom. The
 [user guide](docs/GUIDE.md) has every step in detail, what each screen means, and troubleshooting.
 
+## Music
+
+Tap **Music** for an 8-bit player showing what's playing on your iPhone: any app, over the same
+Bluetooth pairing. Play, pause, skip and change the volume from the screen or the side buttons.
+Tap the skin's name at the top, or long-press the player, to switch between Cassette, Boombox,
+Turntable and Hi-Fi. While music plays, the clock shows small controls and the song's title.
+
+<img src="docs/images/music-skins.png" alt="The music player's four skins: cassette, boombox, turntable and hi-fi" width="100%">
+
 ## Clock faces
 
-Long-press the clock to switch faces, or choose one under **Can wait → Display**.
+Long-press the clock to switch faces, or choose one under **Settings → Display**.
 
 <img src="docs/images/faces.png" alt="All 14 clock faces" width="100%">
 

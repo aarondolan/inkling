@@ -7,11 +7,13 @@
 --   * No boxes, badges or icons around content; sentence case; left-aligned text.
 
 local C = require('cal')
+local DK = require('deck')
 local U = {}
 
 local W, H, M = 480, 800, 40               -- screen (set per frame), side margin
 function U.set_size(w, h) if w and h and w > 0 and h > 0 then W, H = w, h end end
 function U.landscape() return W > H end
+function U.size() return W, H end
 local function F(n) return ctx.fonts[n] end
 local APP = {
   ['com.apple.MobileSMS'] = 'Messages', ['net.whatsapp.WhatsApp'] = 'WhatsApp',
@@ -143,13 +145,30 @@ local function footer(g, hits, m, y, x0, cw)
     text(g, x0, y, fit(s, 'small', cw), 'small')
     hits[#hits + 1] = { x = x0 - 16, y = y - 12, w = cw + 32, h = 44, act = 'others' }
   end
-  -- bottom line: freshness on the left of the column, refresh at the right edge
-  text(g, x0, H - 44, m.note or (m.live and 'Live from your iPhone' or ''), 'small')
-  local r = 'Refresh'
-  local rx = W - M - C.width(F('small'), r)
-  link(g, hits, rx, H - 44, r, 'refresh', nil, 'small')
-  local fl = m.focusing and 'End focus' or 'Focus'
-  link(g, hits, rx - 40 - C.width(F('small'), fl), H - 44, fl, m.focusing and 'focus_end' or 'focus', nil, 'small')
+  -- the bottom two rows: freshness (or what's playing), then the ways out of the home screen.
+  -- A narrow column (landscape, someone needs you) gets the links across the whole width.
+  local lx, lw = x0, cw
+  if lw < 300 then lx, lw = M, W - 2 * M end
+  if not m.note and m.media then                -- music on the phone: small controls, the title opens the player
+    DK.mini(g, hits, m.media, x0, H - 82, cw)
+  elseif not m.note and m.music then
+    local s = fit(m.music, 'small', cw)
+    text(g, x0, H - 82, s, 'small')
+    hits[#hits + 1] = { x = x0 - 16, y = H - 96, w = C.width(F('small'), s) + 32, h = 40, act = 'music' }
+  else
+    text(g, x0, H - 82, fit(m.note or (m.live and 'Live from your iPhone' or ''), 'small', cw), 'small')
+  end
+  local items = { { 'Music', 'music' }, m.focusing and { 'End focus', 'focus_end' } or { 'Focus', 'focus' },
+                  { 'Settings', 'settings' }, { 'Refresh', 'refresh' } }
+  local total = 0
+  for _, it in ipairs(items) do total = total + C.width(F('small'), it[1]) end
+  local gap = math.max(16, (lw - total) // (#items - 1))
+  local x = lx
+  for i, it in ipairs(items) do
+    if i == #items then x = lx + lw - C.width(F('small'), it[1]) end   -- Refresh sits at the edge
+    link(g, hits, x, H - 44, it[1], it[2], nil, 'small')
+    x = x + C.width(F('small'), it[1]) + gap
+  end
 end
 
 -- people rows in a column; returns the y after the last row
@@ -181,9 +200,10 @@ function U.home(g, m)
   local land = W > H
   local split = 330                            -- landscape: left column ends here
 
-  if k == 'needs' then
+  if k == 'needs' and not m.peek then
     if land then
       text(g, M, 30, C.hm(m.now), 'medium')
+      link(g, hits, split - M - C.width(F('medium'), 'Clock'), 30, 'Clock', 'peek')   -- the clock, people kept
       g:rect(M, 72, split - 2 * M, 10, { fill = true })          -- the ink bar: look
       local y = 102
       for _, l in ipairs(C.wrap(F('large'), m.hdr.text, split - 2 * M)) do text(g, M, y, l, 'large'); y = y + 40 end
@@ -191,10 +211,11 @@ function U.home(g, m)
       people(g, hits, m, split + 10, W - split - 10 - M, 34, 3)
     else
       right(g, 22, C.hm(m.now), 'medium')
+      link(g, hits, M, 22, 'Clock', 'peek')                    -- the clock, people kept
       g:rect(M, 66, W - 2 * M, 10, { fill = true })              -- the ink bar: look
       text(g, M, 96, m.hdr.text, 'large')
       people(g, hits, m, M, W - 2 * M, 164, 4)
-      footer(g, hits, m, H - 172)
+      footer(g, hits, m, H - 182)
     end
     return hits
   end
@@ -209,13 +230,18 @@ function U.home(g, m)
     text(g, M, oy, 'Inkling keeps trying every 30 seconds.', 'small')
     link(g, hits, M, oy + 52, 'Try now', 'retry')
     link(g, hits, M + 180, oy + 52, 'Pair again', 'setup')
-    footer(g, hits, m, H - 132)
+    footer(g, hits, m, H - 200)
     return hits
   end
 
   -- clear / checking / connecting / unsure: the clock is the page
   local sub = ({ checking = 'Sorting what came in', connecting = 'This takes a few seconds',
                  unsure = 'Check your phone when you can.' })[k]
+  if k == 'needs' then sub = 'Tap to see who' end         -- the clock while people wait (Clock link)
+  -- while people wait on the clock page, the status lines take you back to them
+  local function back_to_people(x, y0, w, y1)
+    if k == 'needs' then hits[#hits + 1] = { x = x - 16, y = y0 - 12, w = w + 32, h = y1 - y0 + 24, act = 'unpeek' } end
+  end
   if k == 'focus' then
     local n = m.hdr.held or 0
     sub = n == 0 and 'Nothing is waiting' or (n == 1 and '1 person is waiting' or (n .. ' people are waiting'))
@@ -230,20 +256,24 @@ function U.home(g, m)
       rx, rw = M, W - 2 * M
       y = 150
       text(g, M, y - 46, C.hm(m.now) .. ', ' .. date_line(m.now), 'small')
+      local y0 = y
       for _, l in ipairs(C.wrap(F('large'), U.time_words(m.now) .. '  ' .. m.hdr.text, W - 2 * M)) do
         text(g, M, y, l, 'large'); y = y + 42
       end
       if sub then text(g, M, y + 8, sub, 'small') end
-      footer(g, hits, m, H - 150)
+      back_to_people(M, y0, W - 2 * M, y + 34)
+      footer(g, hits, m, H - 186)
     else
       FACES.draw(style, g, 200, H // 2, 370, H - 50, m.now)
       rx = 420; rw = W - rx - M
       y = 110
       text(g, rx, y, date_line(m.now), 'small')
       y = y + 40
+      local y0 = y
       for _, l in ipairs(C.wrap(F('large'), m.hdr.text, rw)) do text(g, rx, y, l, 'large'); y = y + 40 end
       if k == 'unsure' then stripes(g, y + 4, y + 16); y = y + 26 end
       if sub then text(g, rx, y + 6, fit(sub, 'small', rw), 'small'); y = y + 32 end
+      back_to_people(rx, y0, rw, y)
       footer(g, hits, m, math.max(y + 40, 260), rx, rw)
     end
     hits[#hits + 1] = { x = 0, y = 40, w = split + 40, h = H - 120, act = 'clock' }
@@ -258,9 +288,11 @@ function U.home(g, m)
     for _, l in ipairs(C.wrap(F('large'), U.time_words(m.now), W - 2 * M)) do text(g, M, y, l, 'large'); y = y + 42 end
     g:rect(M, y + 18, 48, 4, { fill = true })            -- a short rule between time and status
     y = y + 52
+    local y0 = y
     for _, l in ipairs(C.wrap(F('large'), m.hdr.text, W - 2 * M)) do text(g, M, y, l, 'large'); y = y + 42 end
     if k == 'unsure' then stripes(g, y + 8, y + 20); y = y + 30 end
     if sub then text(g, M, y + 8, sub, 'small'); y = y + 34 end
+    back_to_people(M, y0, W - 2 * M, y)
   else
     FACES.draw(style, g, W // 2, 250, W - 2 * M, 360, m.now)
     centre(g, 444, date_line(m.now), 'small')
@@ -268,10 +300,11 @@ function U.home(g, m)
     centre(g, y, m.hdr.text, 'large')
     if k == 'unsure' then stripes(g, y + 44, y + 56) end
     if sub then centre(g, y + (k == 'unsure' and 70 or 48), sub, 'small') end
+    back_to_people(M, y, W - 2 * M, y + 72)
     if k == 'checking' and m.debug then centre(g, y + 78, fit(m.debug, 'small', W - 2 * M), 'small') end
   end
   hits[#hits + 1] = { x = 0, y = 80, w = W, h = 360, act = 'clock' }      -- long-press: next style
-  footer(g, hits, m, H - 160)
+  footer(g, hits, m, H - 196)
   return hits
 end
 
@@ -313,9 +346,6 @@ function U.others(g, groups, earlier, page, now)
     y = y + 80
   end
   if #rows == 0 then text(g, M, 160, 'Nothing is waiting.', 'medium') end
-  link(g, hits, M, math.min(y + 14, H - 100), 'Rules', 'rules')
-  link(g, hits, M + 140, math.min(y + 14, H - 100), 'Display', 'styles')
-  link(g, hits, M + 280, math.min(y + 14, H - 100), 'Insights', 'insights')
   pager(g, hits, page, pages)
   return hits, page, pages
 end
@@ -460,7 +490,7 @@ end
 function U.insights(g, top, selected)
   local hits = {}
   g:clear()
-  back(g, hits, 'others')
+  back(g, hits, 'settings')
   text(g, M, 84, 'Interruptions', 'large')
   text(g, M, 128, 'Notifications per app today. Tap one to hide it.', 'small')
   local maxn = 1
@@ -484,11 +514,36 @@ function U.insights(g, top, selected)
   return hits
 end
 
+------------------------------------------------------------------ settings
+local SETTINGS = {
+  { 'Display', 'Clock face and screen orientation', 'styles' },
+  { 'Music player', 'Cassette, boombox, turntable or hi-fi', 'deck_skins' },
+  { 'Rules', 'Who always shows, who can wait, hidden apps', 'rules' },
+  { 'Insights', 'Which apps interrupt you most', 'insights' },
+  { 'Pair iPhone', 'Pair again, or pair a new phone', 'setup' },
+}
+function U.settings(g)
+  local hits = {}
+  g:clear()
+  back(g, hits, 'home')
+  text(g, M, 84, 'Settings', 'large')
+  local y = 150
+  local step = math.min(84, (H - 160) // #SETTINGS)  -- landscape: shorter rows, no descriptions
+  for _, e in ipairs(SETTINGS) do
+    text(g, M, y, e[1], 'medium')
+    if step >= 84 then text(g, M, y + 32, fit(e[2], 'small', W - 2 * M), 'small') end
+    g:line(M, y + step - 14, W - M, y + step - 14)
+    hits[#hits + 1] = { x = 0, y = y - 10, w = W, h = step - 4, act = e[3] }
+    y = y + step
+  end
+  return hits
+end
+
 ------------------------------------------------------------------ setup
 function U.setup(g, step, paired)
   local hits = {}
   g:clear()
-  if paired then back(g, hits, 'home') end
+  if paired then back(g, hits, 'settings') end
   text(g, M, 84, 'Pair your iPhone', 'large')
   text(g, M, 126, 'You only do this once.', 'small')
   local steps = {
@@ -533,7 +588,7 @@ end
 function U.style_screen(g)
   local hits = {}
   g:clear()
-  back(g, hits, 'others')
+  back(g, hits, 'settings')
   local land = W > H
   text(g, M, 84, 'Display', 'large')
   -- clock faces in two columns; screen orientation below (portrait) or beside (landscape)
@@ -559,11 +614,25 @@ end
 
 ------------------------------------------------------------------ rules
 local CLASS = { needs = 'Always show', other = 'Can wait', hide = 'Hidden' }
+function U.deck_screen(g, skins, current)
+  local hits = {}
+  g:clear()
+  back(g, hits, 'settings')
+  text(g, M, 84, 'Music player', 'large')
+  local y = 150
+  for _, s in ipairs(skins) do
+    choice(g, hits, M, y, s.name, s.id == current, 'deck_skin', s.id)
+    y = y + 48
+  end
+  text(g, M, y + 20, fit('Or long-press the player, or tap its name at the top.', 'small', W - 2 * M), 'small')
+  return hits
+end
+
 function U.rules(g, rules)
   local hits = {}
   g:clear()
   text(g, M, 84, 'Rules', 'large')
-  back(g, hits, 'others')
+  back(g, hits, 'settings')
   text(g, M, 128, 'Tap a rule to remove it.', 'small')
   local y = 176
   for _, r in ipairs(rules) do
