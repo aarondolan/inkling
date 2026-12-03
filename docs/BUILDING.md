@@ -27,7 +27,11 @@ bash build.sh
 ```
 
 The tests run offline under Lua 5.4: `python3 tests/test_logic.py` (filtering, grouping, focus,
-insights) and `python3 bundle.py && python3 tests/test_smoke.py` (the whole app against a fake reader and a fake iPhone).
+insights), `python3 tests/test_media.py` (media parsing, pixel drawing, the player skins) and
+`python3 bundle.py && python3 tests/test_smoke.py` (the whole app against a fake reader and a fake iPhone).
+
+The README screenshots come from the same fake reader and phone, with made-up people and songs:
+`python3 bundle.py && python3 tests/screenshots.py` (needs `pillow`; uses macOS's Helvetica).
 
 | File | What it does |
 |---|---|
@@ -35,9 +39,13 @@ insights) and `python3 bundle.py && python3 tests/test_smoke.py` (the whole app 
 | `src/link.lua` | The Bluetooth link to the iPhone: pairing, reconnecting, the request queue |
 | `src/ui.lua` | Every screen, in portrait and landscape |
 | `src/faces.lua` | The clock faces |
+| `src/media.lua` | What's playing on the iPhone (Apple Media Service): parsing and state |
+| `src/pix.lua` | 8-bit drawing: fat-pixel bitmaps drawn as merged boxes, a 5x7 pixel font |
+| `src/deck.lua` | The Music screen: the player's four skins (cassette, boombox, turntable, hi-fi) and the clock's mini controls |
 | `src/main.lua` | Wires it together: state, input, calendar fetching |
 | `src/cal.lua` | Dates, text layout and the iCal reader (from touch-licorice-apps' Calendar app) |
 | `tests/test_logic.py` | 45 tests of `logic.lua`: parsing, filtering, grouping, focus, insights |
+| `tests/test_media.py` | Media parsing, elapsed time, commands; pixel boxes and font |
 | `tests/test_smoke.py` | 26 checks running the whole bundled app against a fake reader and iPhone |
 | `bundle.py` | Joins `src/*.lua` into `index.lua` (the reader can't load separate modules) |
 | `build.sh` | Bundle, test, lint, pack, and copy to a mounted reader |

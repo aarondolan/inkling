@@ -6,6 +6,7 @@
 -- Every host callback is wrapped (safe); callbacks from an older connection are ignored (gen).
 
 local L = require('logic')
+local MD = require('media')
 local K = {}
 
 local NS = '9fbf120d-6301-42d9-8c58-25e699a21dbd'
@@ -23,6 +24,9 @@ local gen = 0                       -- connection generation: older callbacks ar
 local queue, inflight, token = {}, nil, 0
 local inflight_prio = false        -- the request in flight is for a people-ish notification
 local ds_buf = ''
+-- On the device notifications arrive with a numeric handle, not the characteristic's UUID. Each
+-- handle is learned from when its first packet comes (see route()); `phase` says what's expected.
+local hnd, phase = {}, nil
 local last_seen = nil
 local retry_armed = false
 local settled, settle_gen = false, 0
@@ -32,8 +36,9 @@ K.store = L.store_new()
 K.app_names = {}                                   -- bundle id -> name the phone shows (apps.txt)
 local asked = {}                                   -- app ids already queued this session
 K.clock = function() return nil end                -- main sets: returns wall seconds
-K.log = function() end                             -- main may set a debug logger (no message text)
+K.log = function(s) if __diag then __diag('link ' .. tostring(s)) end end  -- diagnostic builds only (no message text)
 K.on_live = function() end                         -- main: called once per live notification, after its details
+K.media = MD.new()                                 -- what's playing (Apple Media Service); see media.lua
 
 local function changed() pcall(on_change) end
 local function set(s) if s ~= state then state = s; changed() end end
@@ -222,6 +227,134 @@ local function on_ds(data)
   changed()
 end
 
+------------------------------------------------------------------ media (AMS)
+-- a write that waits out "busy" (the link does one GATT operation at a time)
+local function gatt_write(uuid, data, mine, done, tries)
+  tries = tries or 0
+  if mine ~= gen or not conn then if done then done(false, 'no link') end; return end
+  local ok, r1, r2 = pcall(function() return conn:write(uuid, data, { on_done = function() end }) end)
+  if ok and r1 == nil and r2 == 'busy' then
+    if tries >= MAX_BUSY then if done then done(false, 'busy') end; return end
+    after(BUSY_MS, function() gatt_write(uuid, data, mine, done, tries + 1) end)
+    return
+  end
+  if not ok or (r1 == nil and r2 ~= nil) then if done then done(false, tostring(ok and r2 or r1)) end; return end
+  if done then done(true) end
+end
+
+local function on_eu(data)
+  if MD.apply(K.media, MD.parse_eu(data), K.clock()) then changed() end
+end
+
+-- Register for what's playing. Runs before the notification feed starts, so nothing else is on
+-- the link; whatever happens here, `next` runs once and the notification link comes up.
+local function setup_media(cn, mine, next)
+  local finished = false
+  local function finish(why)
+    if finished or mine ~= gen then return end
+    finished = true
+    if why then K.media.available, K.media.why = false, why; K.log('media ' .. why)
+    else K.media.available = true; K.log('media ready') end
+    next()
+  end
+  after(4000, function() finish('no answer') end)    -- the iPhone never answered: carry on without
+  local ok = pcall(function()
+    K.log('media subscribe EU')
+    phase = 'media'
+    cn:subscribe(MD.EU, true, safe(function(_c, _cn, e)
+      K.log('media EU answered e=' .. tostring(e))
+      if mine ~= gen or finished then return end
+      if e then finish('not offered (' .. tostring(e) .. ')'); return end
+      after(200, function()
+        gatt_write(MD.EU, MD.REG_PLAYER, mine, function(ok1, why1)
+          K.log('media reg player ok=' .. tostring(ok1) .. ' ' .. tostring(why1))
+          if not ok1 then finish(why1); return end
+          after(200, function()
+            gatt_write(MD.EU, MD.REG_TRACK, mine, function(ok2, why2)
+              K.log('media reg track ok=' .. tostring(ok2) .. ' ' .. tostring(why2))
+              if not ok2 then finish(why2); return end
+              after(200, function()
+                if mine ~= gen or finished then return end
+                phase = 'media_rc'
+                local okr = pcall(function()                  -- which commands the app takes (optional)
+                  cn:subscribe(MD.RC, true, safe(function(_c, _cn, e) K.log('media RC answered e=' .. tostring(e)); finish(nil) end))
+                end)
+                if not okr then finish(nil) end
+                after(1500, function() finish(nil) end)
+              end)
+            end)
+          end)
+        end)
+      end)
+    end))
+  end)
+  if not ok then finish('not offered') end
+end
+
+-- send a command (play, pause, next, prev, vol_up, vol_down); on_result(ok) optional
+function K.media_cmd(name, on_result)
+  local st = K.media
+  local function fail() if on_result then pcall(on_result, false) end end
+  if state ~= 'up' or not st.available then fail(); return end
+  if (name == 'play' or name == 'pause') and not MD.can(st, name) and MD.can(st, 'toggle') then
+    if (name == 'play') == st.playing then if on_result then pcall(on_result, true) end; return end
+    name = 'toggle'
+  end
+  if not MD.can(st, name) then fail(); return end
+  gatt_write(MD.RC, string.char(MD.CMD[name]), gen, function(ok)
+    if ok and MD.has_track(st) then                  -- show the key go down now; the phone confirms
+      local t = K.clock() or 0
+      if name == 'play' or (name == 'toggle' and not st.playing) then
+        st.elapsed, st.at, st.playing = MD.elapsed(st, t), t, true
+      elseif name == 'pause' or name == 'toggle' then
+        st.elapsed, st.at, st.playing = MD.elapsed(st, t), t, false
+      end
+      changed()
+    end
+    if on_result then pcall(on_result, ok) end
+  end)
+end
+
+------------------------------------------------------------------ routing
+local function on_rc(data) K.media.supported = MD.parse_rc(data); changed() end
+
+local function learn(kind, key)
+  hnd[kind] = key
+  K.log('handle ' .. kind .. ' = ' .. key)
+end
+
+-- send one notification to the right reader. hs = the characteristic's UUID (some hosts, and the
+-- tests) or a numeric handle (the X4 Pro), learned on first sight:
+--   during media setup nothing else is subscribed: the first handle is Entity Update, the next
+--   new one Remote Command; after the NS subscribe the first 8-byte packet is a notification;
+--   the first packet while an attribute request is in flight is the DataSource reply.
+local function route(hs, data)
+  if hs == MD.EU then on_eu(data); return end
+  if hs == MD.RC then on_rc(data); return end
+  if hs == NS then on_ns(data); return end
+  if hs == DS then on_ds(data); return end
+  if hs == hnd.eu then on_eu(data); return end
+  if hs == hnd.rc then on_rc(data); return end
+  if hs == hnd.ns then on_ns(data); return end
+  if hs == hnd.ds then on_ds(data); return end
+  local s = to_string(data)
+  if phase == 'media' and not hnd.eu then learn('eu', hs); on_eu(data); return end
+  if phase == 'media_rc' and not hnd.rc then
+    if not hnd.eu and MD.parse_eu(s) and #s > 3 then learn('eu', hs); on_eu(data)
+    else learn('rc', hs); on_rc(data) end
+    return
+  end
+  if phase == 'ns' and not hnd.ns and #s == 8 and not inflight then learn('ns', hs); on_ns(data); return end
+  if inflight and not hnd.ds and (s:byte(1) == 0 or s:byte(1) == 1) then learn('ds', hs); on_ds(data); return end
+  if not hnd.eu and not inflight and ds_buf == '' and MD.parse_eu(s) and #s ~= 8 then
+    learn('eu', hs); on_eu(data); return                     -- media that only started after setup
+  end
+  -- not learned yet: the old guesses (an ANCS-only link has just these two)
+  if ds_buf ~= '' then on_ds(data)
+  elseif #s == 8 then on_ns(data)
+  else on_ds(data) end
+end
+
 ------------------------------------------------------------------ connection
 local connect
 
@@ -252,11 +385,15 @@ local function subscribe_all(cn, mine, on_up)
     after(200, function()
       if mine ~= gen then return end
       cn:subscribe(DS, true, safe(function(_c, _cn, e)
+        K.log('DS answered e=' .. tostring(e))
         if mine ~= gen then return end
         if e then down('subscribe DS ' .. tostring(e)); return end
         after(200, function()
           if mine ~= gen then return end
+          setup_media(cn, mine, function()
+          phase = 'ns'
           cn:subscribe(NS, true, safe(function(_c2, _cn2, e2)
+            K.log('NS answered e=' .. tostring(e2))
             if mine ~= gen then return end
             if e2 then down('subscribe NS ' .. tostring(e2)); return end
             K.log('link up')
@@ -266,6 +403,7 @@ local function subscribe_all(cn, mine, on_up)
             if on_up then pcall(on_up) end
             pump()
           end))
+          end)
         end)
       end))
     end)
@@ -279,6 +417,8 @@ local function dial(phone, on_up)
   if conn then pcall(function() conn:close() end) end
   attempt, conn = nil, nil
   K.store = L.store_new()                          -- iOS replays everything on connect
+  K.media = MD.new()
+  hnd, phase = {}, nil
   queue, inflight, ds_buf, settled = {}, nil, '', false
   local ok, c, err = pcall(function()
     return ctx.ble:connect({ address = phone.address, address_type = phone.address_type,
@@ -297,11 +437,11 @@ local function dial(phone, on_up)
       on_notify = safe(function(_c, _cn, h, data)
         if mine ~= gen then return end
         local hs = tostring(h):lower()
-        if hs == NS then on_ns(data)
-        elseif hs == DS then on_ds(data)
-        elseif ds_buf ~= '' then on_ds(data)       -- mid-reply: never mistake a chunk for a notification
-        elseif #to_string(data) == 8 then on_ns(data)
-        else on_ds(data) end
+        if __diag then                             -- diagnostic builds: which channel, how long (no content)
+          K.nseen = (K.nseen or 0) + 1
+          if K.nseen <= 60 then K.log('notify ' .. type(h) .. ' ' .. hs:sub(1, 8) .. ' len=' .. #to_string(data)) end
+        end
+        route(hs, data)
       end),
       on_disconnect = safe(function(_c, _cn, e)
         if mine ~= gen then return end

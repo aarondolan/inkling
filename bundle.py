@@ -1,10 +1,10 @@
-"""Bundle Inkling: src/{cal,logic,link,ui}.lua as modules behind a tiny require, then src/main.lua,
+"""Bundle Inkling: src/{cal,logic,media,link,faces,pix,deck,ui}.lua as modules behind a tiny require, then src/main.lua,
 into index.lua (the device has no require for package files). Edit src/, not index.lua."""
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'src')
-MODULES = ('cal', 'logic', 'link', 'faces', 'ui')
+MODULES = ('cal', 'logic', 'media', 'link', 'faces', 'pix', 'deck', 'ui')
 
 REQUIRE = """
 local __mods, __loaded = {}, {}
@@ -22,5 +22,8 @@ for name in MODULES:
     body = open(os.path.join(SRC, name + '.lua'), encoding='utf-8').read().rstrip('\n')
     parts.append(f"__mods['{name}'] = function()\n{body}\nend\n")
 parts.append(open(os.path.join(SRC, 'main.lua'), encoding='utf-8').read())
+import sys
+if '--diag' in sys.argv:                     # diagnostic build: log to diag.txt (see diag.lua)
+    parts.append(open(os.path.join(SRC, 'diag.lua'), encoding='utf-8').read())
 open(os.path.join(HERE, 'index.lua'), 'w', encoding='utf-8').write('\n'.join(parts))
 print('index.lua written')

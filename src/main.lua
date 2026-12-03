@@ -5,6 +5,8 @@ local C = require('cal')
 local L = require('logic')
 local K = require('link')
 local U = require('ui')
+local MD = require('media')
+local D = require('deck')
 
 local screen, page = 'home', 1
 local app_group = nil
@@ -17,6 +19,7 @@ local focus_until = nil                      -- wall seconds; focus.txt
 local ins = L.insights_parse('')             -- per-app counts; insights.txt (no message text)
 local insight_sel = nil
 local redraw_armed = false
+local peek = nil                             -- the clock while people wait: how many were waiting
 
 -- rotation: the firmware names set_orientation with portrait / landscape / *_inverted; its exact
 -- calling form is unverified, so try the method form, then the plain function form
@@ -102,7 +105,14 @@ local function model()
   local focusing = focus_until ~= nil and focus_until > t
   if focusing then lists = L.focus(lists, rules) end
   local hdr = L.header(K.state(), K.people_pending(), lists, K.last_seen(), K.settled(), focusing and focus_until or nil)
+  if peek then                               -- back to the people when someone new needs you
+    local n = #lists.needs
+    if n == 0 or n > peek then peek = nil else peek = math.min(peek, n) end
+  end
   return { hdr = hdr, lists = lists, next_ev = ne, now = t, note = home_note, live = K.state() == 'up', focusing = focusing,
+           music = (K.state() == 'up' and K.media.available) and MD.summary(K.media) or nil,
+           media = (K.state() == 'up' and K.media.available and MD.has_track(K.media)) and K.media or nil,
+           peek = peek ~= nil and hdr.kind == 'needs',
            debug = (read('debug.txt') and hdr.kind == 'checking') and K.debug() or nil }   -- opt-in: create debug.txt
 end
 
@@ -138,6 +148,8 @@ function on_load(c)
   end
   local st = (read('style.txt') or ''):match('%a+')
   if st and U.FACES.known[st] then U.style = st end
+  local sk = (read('deck.txt') or ''):match('%a+')
+  if sk and D.valid(sk) then D.skin = sk end
   local o = (read('orientation.txt') or ''):match('[%a_]+')
   if o and o ~= 'portrait' then
     if apply_orientation(o) then U.orientation = o else home_note = "This reader didn't rotate." end
@@ -149,7 +161,7 @@ function on_load(c)
     if K.state() ~= 'up' and screen == 'detail' then screen, detail_item = 'home', nil end  -- UIDs change on reconnect
     local ringing = false
     for _, x in pairs(K.store.by_uid) do if x.cat == 1 then ringing = true end end
-    if screen == 'home' or screen == 'setup' or ringing or screen == 'call' then soon() end
+    if screen == 'home' or screen == 'setup' or screen == 'music' or ringing or screen == 'call' then soon() end
   end)
   if not ok then home_note = 'Bluetooth error: ' .. tostring(err):sub(1, 40) end
   if K.state() == 'unpaired' then screen = 'setup' end
@@ -174,8 +186,12 @@ function on_draw(c, g)
       hits = U.focus_screen(g, m.focusing, focus_until, m.now)
     elseif screen == 'insights' then
       hits = U.insights(g, L.insights_top(ins, m.now // 86400), insight_sel)
+    elseif screen == 'settings' then
+      hits = U.settings(g)
     elseif screen == 'styles' then
       hits = U.style_screen(g)
+    elseif screen == 'deck_skins' then
+      hits = U.deck_screen(g, D.SKINS, D.skin)
     elseif screen == 'rules' then
       hits = U.rules(g, rules)
     elseif screen == 'detail' and detail_item then
@@ -188,6 +204,9 @@ function on_draw(c, g)
       hits, page = h, p
     elseif screen == 'today' then
       hits = U.today(g, events, m.now)
+    elseif screen == 'music' then
+      local w, h = U.size()
+      hits = D.screen(g, K.media, m.now, w, h)
     else
       screen = 'home'
       hits = U.home(g, m)
@@ -202,9 +221,30 @@ function on_draw(c, g)
   end
 end
 
+-- while the deck is open and the tape runs, redraw every 5 s so the counter and reels move
+local ticking = false
+local function music_tick()
+  if ticking then return end
+  ticking = true
+  pcall(function() ctx:after(5000, function()
+    ticking = false
+    if screen == 'music' then
+      if K.media.playing then redraw() end
+      music_tick()
+    end
+  end) end)
+end
+
 local function act(h)
   local a, it = h.act, h.item
   if a == 'home' then screen, page = 'home', 1
+  elseif a == 'music' then screen = 'music'; K.media.note = nil; music_tick()
+  elseif a == 'media' then
+    K.media.note = nil
+    K.media_cmd(it, function(okm)
+      if not okm then K.media.note = "The iPhone didn't take that." end
+      soon()
+    end)
   elseif a == 'back' then screen = detail_from or 'home'
   elseif a == 'others' then screen, page = 'others', 1
   elseif a == 'today' then screen = 'today'
@@ -220,7 +260,10 @@ local function act(h)
   elseif a == 'wait' then L.rules_set(rules, 'other', it.app, it.title); save_rules(); screen = detail_from or 'home'
   elseif a == 'hide' then
     L.rules_set(rules, 'hide', it.app, ''); save_rules(); screen = 'home'
-    home_note = 'Hid ' .. U.app_name(it.app) .. '. Undo: Can wait, then Rules.'
+    home_note = 'Hid ' .. U.app_name(it.app) .. '. Undo: Settings, then Rules.'
+  elseif a == 'settings' then screen = 'settings'
+  elseif a == 'peek' then peek = nil; peek = #model().lists.needs
+  elseif a == 'unpeek' then peek = nil
   elseif a == 'rules' then screen = 'rules'
   elseif a == 'focus' then screen = 'focus'
   elseif a == 'focus_set' then
@@ -230,7 +273,7 @@ local function act(h)
   elseif a == 'insight' then insight_sel = (insight_sel ~= it) and it or nil
   elseif a == 'hide_app' then
     L.rules_set(rules, 'hide', it, ''); save_rules(); insight_sel = nil
-    home_note = 'Hid ' .. U.app_name(it) .. '. Undo: Can wait, then Rules.'
+    home_note = 'Hid ' .. U.app_name(it) .. '. Undo: Settings, then Rules.'
   elseif a == 'answer' or a == 'decline' then
     K.act(it.uid, a == 'answer' and 0 or 1, function(okc)
       if not okc then home_note = a == 'answer' and "Couldn't answer from here" or "Couldn't decline from here" end
@@ -238,6 +281,8 @@ local function act(h)
     end)
   elseif a == 'styles' then screen = 'styles'
   elseif a == 'style' then U.style = it; write('style.txt', it)
+  elseif a == 'deck_skins' then screen = 'deck_skins'
+  elseif a == 'deck_skin' then D.skin = (it and D.valid(it)) and it or D.next(D.skin); write('deck.txt', D.skin)
   elseif a == 'orient' then
     if apply_orientation(it) then U.orientation = it; write('orientation.txt', it); home_note = nil
     else home_note = "This reader didn't rotate."; screen = 'home' end
@@ -268,8 +313,20 @@ local function act(h)
   redraw()
 end
 
+-- where the Back button goes from each screen (the clock is the top; Back there leaves Inkling)
+local PARENT = { app = 'others', styles = 'settings', rules = 'settings', insights = 'settings',
+                 setup = 'settings', deck_skins = 'settings' }
+
+-- the host closes the app on Back unless on_input answers true: every screen but the clock keeps it
 function on_input(c, ev)
+  local handled = true
   pcall(function()
+    if ev.type == 'key' and ev.key == 'back' then
+      if ev.phase == 'down' or ev['repeat'] then return end      -- act on the release only
+      if screen == 'home' or (screen == 'setup' and not K.paired()) then handled = false; return end
+      if screen == 'detail' then act({ act = 'back' }) else act({ act = PARENT[screen] or 'home' }) end
+      return
+    end
     if ev.type == 'pointer' and ev.phase == 'up' and ev.gesture == 'tap' then
       for _, h in ipairs(hits) do
         if ev.x >= h.x and ev.x < h.x + h.w and ev.y >= h.y and ev.y < h.y + h.h then act(h); return end
@@ -278,19 +335,26 @@ function on_input(c, ev)
       for _, h in ipairs(hits) do
         if h.act == 'clock' and ev.x >= h.x and ev.x < h.x + h.w and ev.y >= h.y and ev.y < h.y + h.h then
           U.style = U.FACES.next(U.style); write('style.txt', U.style); redraw(); return
+        end                       -- long-press the music player: the next skin
+        if h.act == 'deck_body' and ev.x >= h.x and ev.x < h.x + h.w and ev.y >= h.y and ev.y < h.y + h.h then
+          act({ act = 'deck_skin' }); return
         end                       -- long-press a person: mark seen
         if h.act == 'detail' and ev.x >= h.x and ev.x < h.x + h.w and ev.y >= h.y and ev.y < h.y + h.h then
           seen[L.seen_key(h.item)] = true; redraw(); return
         end
       end
+    elseif ev.type == 'key' and ev.phase ~= 'down' and not ev['repeat'] and screen == 'music' then
+      local cmd = ({ ok = K.media.playing and 'pause' or 'play', left = 'prev', right = 'next',
+                     up = 'vol_up', down = 'vol_down' })[ev.key]
+      if cmd then act({ act = 'media', item = cmd }) end
     elseif ev.type == 'key' and ev.phase ~= 'down' and not ev['repeat'] then
-      if ev.key == 'back' then act({ act = screen == 'detail' and 'back' or 'home' })
-      elseif ev.key == 'ok' then act({ act = 'refresh' })
+      if ev.key == 'ok' then act({ act = 'refresh' })
       elseif ev.key == 'down' or ev.key == 'right' then if screen == 'others' or screen == 'app' then act({ act = 'next' }) end
       elseif ev.key == 'up' or ev.key == 'left' then if screen == 'others' or screen == 'app' then act({ act = 'prev' }) end
       end
     end
   end)
+  return handled
 end
 
 function on_leave()
