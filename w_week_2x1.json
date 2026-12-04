@@ -1,0 +1,52 @@
+{
+ "nodes": [
+  {
+   "type": "text",
+   "x": 20,
+   "y": 16,
+   "w": 260,
+   "h": 30,
+   "style": "label",
+   "value": "Interruptions"
+  },
+  {
+   "type": "number",
+   "x": 300,
+   "y": 8,
+   "w": 120,
+   "h": 48,
+   "style": "number",
+   "align": "right",
+   "field": "today"
+  },
+  {
+   "type": "text",
+   "x": 300,
+   "y": 56,
+   "w": 120,
+   "h": 24,
+   "style": "caption",
+   "align": "right",
+   "value": "today"
+  },
+  {
+   "type": "chart",
+   "x": 20,
+   "y": 86,
+   "w": 400,
+   "h": 90,
+   "kind": "bar",
+   "highlight": "last",
+   "field": "week"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 182,
+   "w": 400,
+   "h": 24,
+   "style": "caption",
+   "value": "Notifications a day, this week"
+  }
+ ]
+}

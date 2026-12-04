@@ -15,7 +15,8 @@ local hits = {}
 local rules, seen = {}, {}
 local events, cal_note, home_note = nil, nil, nil
 local pair_step = nil
-local focus_until = nil                      -- wall seconds; focus.txt
+local focus_until = nil                      -- wall seconds; focus.txt ("until from")
+local focus_from = nil                       -- when this focus started (the Focus widget's ring)
 local ins = L.insights_parse('')             -- per-app counts; insights.txt (no message text)
 local insight_sel = nil
 local redraw_armed = false
@@ -81,6 +82,99 @@ local function awake_tick()
   pcall(function() ctx:after(5 * 60 * 1000, awake_tick) end)
 end
 
+------------------------------------------------------------------ lock screen and widgets
+-- The lock screen (lock.lua) can't see the phone, so on_leave leaves it a snapshot: counts only.
+local last_lists = nil                       -- the latest model's lists (set in on_draw)
+local function lock_text()
+  local t = now()
+  local l = last_lists
+  local out = { 'at\t' .. t, 'style\t' .. tostring(U.style),
+                'needs\t' .. (l and #l.needs or 0), 'wait\t' .. (l and l.others or 0) }
+  if focus_until and focus_until > t then out[#out + 1] = 'focus\t' .. focus_until end
+  local n = 0
+  for _, ev in ipairs(events or {}) do
+    if not ev.ad and ev.e > t and n < 6 then
+      out[#out + 1] = 'ev\t' .. ev.s .. '\t' .. ev.e .. '\t' .. ((ev.sum or ''):gsub('[\t\r\n]', ' '))
+      n = n + 1
+    end
+  end
+  return table.concat(out, '\n') .. '\n'
+end
+
+local function lockscreen_on()
+  local ok, on = pcall(function() return ctx.lockscreen:is_default() end)
+  return ok and on == true
+end
+
+-- desk widgets (API 2.25+): the host draws them from these snapshots, without running Inkling.
+-- Snapshot times are UTC seconds; Inkling keeps wall seconds, so take the UTC offset off.
+local function publish(id, snapshot)
+  if not ctx.widget then return end
+  pcall(function() ctx.widget:publish(id, snapshot) end)
+end
+
+local function publish_clock()
+  publish('clock', { t = { clock = 'HH:mm' }, day = { clock = 'EEEE' } })
+end
+
+local function publish_next()
+  local t, off = now()
+  local up = {}
+  for _, ev in ipairs(events or {}) do
+    if not ev.ad and ev.e > t and #up < 30 then up[#up + 1] = ev end
+  end
+  local midnight = (t // 86400 + 1) * 86400 - off
+  local snap = { open = { page = 'today' }, expires_at = midnight }
+  if not events then
+    snap.title = 'No calendar yet'
+    snap.when = cal_note or 'Loading your calendar'
+  elseif #up == 0 then
+    snap.title = 'Nothing else today'
+  else
+    local function when(ev) return C.hm(ev.s) .. ' - ' .. C.hm(ev.e) end
+    local function more(i) local n = #up - i; return n > 0 and (n .. ' more today') or '' end
+    local title = { text = up[1].sum or 'Event', timeline = {} }
+    local wh = { text = when(up[1]), timeline = {} }
+    local mo = { text = more(1), timeline = {} }
+    for i = 1, #up do                            -- when each event ends, the next one shows
+      local at = up[i].e - off
+      local nx = up[i + 1]
+      title.timeline[i] = { at = at, text = nx and (nx.sum or 'Event') or 'Nothing else today' }
+      wh.timeline[i] = { at = at, text = nx and when(nx) or '' }
+      mo.timeline[i] = { at = at, text = nx and more(i + 1) or '' }
+    end
+    snap.title, snap.when, snap.more = title, wh, mo
+  end
+  publish('next', snap)
+end
+
+local function publish_focus()
+  local t, off = now()
+  if focus_until and focus_until > t then
+    local from = (focus_from and focus_from < focus_until) and focus_from or t
+    publish('focus', { ring = { from = from - off, to = focus_until - off },
+                       left = { countdown = focus_until - off, done = 'Done' }, open = { page = 'focus' } })
+  else
+    publish('focus', { off = 'Off. Tap to focus.', open = { page = 'focus' } })
+  end
+end
+
+local week_sent = nil
+local function publish_week()
+  local day = now() // 86400
+  local series, today = {}, 0
+  for d = day - 6, day do
+    local n = 0
+    for _, c in pairs(ins.days[d] or {}) do n = n + c end
+    series[#series + 1] = n
+    if d == day then today = n end
+  end
+  local key = table.concat(series, ',')
+  if key == week_sent then return end
+  week_sent = key
+  publish('week', { today = today, week = series, open = { page = 'insights' } })
+end
+
 ------------------------------------------------------------------ calendar
 local function next_event(t)
   for _, ev in ipairs(events or {}) do
@@ -111,6 +205,7 @@ fetch_calendar = function()
         events = C.between({ { on = true, events = evs } }, today * 86400, (today + 1) * 86400, off)
         cal_note = nil
         C.free()
+        publish_next()
         soon()
       end)
       if not ok2 then cal_note = 'Calendar could not be read'; soon() end
@@ -161,7 +256,8 @@ function on_load(c)
   rules = L.rules_parse(read('rules.txt') or '')
   K.clock = function() return (now()) end
   U.names = K.app_names
-  focus_until = tonumber((read('focus.txt') or ''):match('%d+'))
+  local fu, ff = (read('focus.txt') or ''):match('(%d+)%s*(%d*)')
+  focus_until, focus_from = tonumber(fu), tonumber(ff)
   ins = L.insights_parse(read('insights.txt') or '')
   K.on_live = function(it)
     local day = now() // 86400
@@ -190,8 +286,20 @@ function on_load(c)
   end)
   if not ok then home_note = 'Bluetooth error: ' .. tostring(err):sub(1, 40) end
   if K.state() == 'unpaired' then screen = 'setup' end
+  local launch = ctx.launch and ctx.launch.open                 -- opened from a desk widget
+  local PAGES = { today = 'today', focus = 'focus', insights = 'insights' }
+  if type(launch) == 'table' and PAGES[launch.page] and screen ~= 'setup' then screen = PAGES[launch.page] end
   pcall(fetch_calendar)
-  local function minute() pcall(function() ctx:after(60000, function() if screen == 'home' then redraw() end; minute() end) end) end
+  pcall(publish_clock); pcall(publish_next); pcall(publish_focus); pcall(publish_week)
+  local ticks = 0
+  local function minute()
+    pcall(function() ctx:after(60000, function()
+      if screen == 'home' then redraw() end
+      ticks = ticks + 1
+      if ticks % 10 == 0 then pcall(publish_week); pcall(publish_focus) end   -- new counts; a focus that ended
+      minute()
+    end) end)
+  end
   minute()
 end
 
@@ -201,6 +309,7 @@ function on_draw(c, g)
     if okz and type(w) == 'number' then U.set_size(w, h)
     elseif type(c.screen) == 'table' and tonumber(c.screen.width) then U.set_size(c.screen.width, c.screen.height) end
     local m = model()
+    last_lists = m.lists
     if m.lists.call and screen ~= 'setup' then                -- a ringing call goes over everything
       hits = U.call(g, m.lists.call)
       return
@@ -217,6 +326,8 @@ function on_draw(c, g)
       hits = U.style_screen(g)
     elseif screen == 'awake' then
       hits = U.awake_screen(g, awake_mode, charging())
+    elseif screen == 'lockscreen' then
+      hits = U.lock_screen(g, ctx.lockscreen ~= nil, lockscreen_on())
     elseif screen == 'deck_skins' then
       hits = U.deck_screen(g, D.SKINS, D.skin)
     elseif screen == 'rules' then
@@ -294,8 +405,9 @@ local function act(h)
   elseif a == 'rules' then screen = 'rules'
   elseif a == 'focus' then screen = 'focus'
   elseif a == 'focus_set' then
-    focus_until = now() + it * 60; write('focus.txt', tostring(focus_until)); screen = 'home'
-  elseif a == 'focus_end' then focus_until = nil; write('focus.txt', ''); screen = 'home'
+    focus_from = now(); focus_until = focus_from + it * 60
+    write('focus.txt', focus_until .. ' ' .. focus_from); screen = 'home'; publish_focus()
+  elseif a == 'focus_end' then focus_until, focus_from = nil, nil; write('focus.txt', ''); screen = 'home'; publish_focus()
   elseif a == 'insights' then screen, insight_sel = 'insights', nil
   elseif a == 'insight' then insight_sel = (insight_sel ~= it) and it or nil
   elseif a == 'hide_app' then
@@ -310,6 +422,11 @@ local function act(h)
   elseif a == 'style' then U.style = it; write('style.txt', it)
   elseif a == 'deck_skins' then screen = 'deck_skins'
   elseif a == 'awake' then screen = 'awake'
+  elseif a == 'lockscreen' then screen = 'lockscreen'
+  elseif a == 'lock_set' and ctx.lockscreen then             -- the host asks the user to confirm
+    write('lock.txt', lock_text())
+    if it then pcall(function() ctx.lockscreen:set_default() end)
+    else pcall(function() ctx.lockscreen:clear_default() end) end
   elseif a == 'awake_set' and AWAKE_MODES[it] then awake_mode = it; write('awake.txt', it); stay_awake()
   elseif a == 'deck_skin' then D.skin = (it and D.valid(it)) and it or D.next(D.skin); write('deck.txt', D.skin)
   elseif a == 'orient' then
@@ -345,7 +462,7 @@ end
 -- where the Back button goes from each screen (the clock is the top; Back there leaves Inkling)
 local PARENT = { app = 'others', styles = 'settings', rules = 'settings', insights = 'settings',
                  setup = 'settings', deck_skins = 'settings',
-                 awake = 'settings' }
+                 awake = 'settings', lockscreen = 'settings' }
 
 -- the host closes the app on Back unless on_input answers true: every screen but the clock keeps it
 function on_input(c, ev)
@@ -389,4 +506,10 @@ end
 
 function on_leave()
   save_rules()
+  write('lock.txt', lock_text())           -- what the lock screen shows next (counts, no names)
+end
+
+-- the lock-screen dialog closed (or another system screen): show the answer
+function on_resume()
+  redraw()
 end

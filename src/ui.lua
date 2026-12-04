@@ -67,22 +67,7 @@ local function date_line(t)
   return DAYS[C.wday(day) + 1] .. ' ' .. C.date(day):match('%d+ %a+$')
 end
 
-local HOURS = { 'twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven' }
-local MINS = { [5] = 'five past', [10] = 'ten past', [15] = 'quarter past', [20] = 'twenty past',
-               [25] = 'twenty-five past', [30] = 'half past', [35] = 'twenty-five to', [40] = 'twenty to',
-               [45] = 'quarter to', [50] = 'ten to', [55] = 'five to' }
-function U.time_words(t)
-  local day = t % 86400
-  local h, mi = day // 3600, (day % 3600) // 60
-  local r = ((mi + 2) // 5) * 5                  -- nearest five minutes
-  if r == 60 then r = 0; h = h + 1 end
-  local hh = (r > 30) and (h + 1) or h
-  local name = HOURS[(hh % 12) + 1]
-  if hh % 24 == 0 and r == 0 then return "It's midnight." end
-  if hh % 24 == 12 and r == 0 then return "It's noon." end
-  if r == 0 then return "It's " .. name .. " o'clock." end
-  return "It's " .. MINS[r] .. ' ' .. name .. '.'
-end
+U.time_words = FACES.time_words
 
 ------------------------------------------------------------------ time words
 local function when_of(it) return it.arrived or it.date end
@@ -517,8 +502,9 @@ end
 ------------------------------------------------------------------ settings
 local SETTINGS = {
   { 'Display', 'Clock face and screen orientation', 'styles' },
-  { 'Music player', 'Cassette, boombox, turntable or hi-fi', 'deck_skins' },
+  { 'Music player', 'Cassette, boombox, turntable, hi-fi, music box or radio', 'deck_skins' },
   { 'Stay awake', 'Keep the reader on so Inkling stays connected', 'awake' },
+  { 'Lock screen', 'Your clock face while the reader is locked', 'lockscreen' },
   { 'Rules', 'Who always shows, who can wait, hidden apps', 'rules' },
   { 'Insights', 'Which apps interrupt you most', 'insights' },
   { 'Pair iPhone', 'Pair again, or pair a new phone', 'setup' },
@@ -580,10 +566,10 @@ U.ORIENTS = {
 }
 U.orientation = 'portrait'                  -- set by main from orientation.txt
 
-local function choice(g, hits, x, y, label, on, act, id)
+local function choice(g, hits, x, y, label, on, act, id, w)   -- w: the column's width (default 200)
   if on then g:rect(x, y + 1, 8, 26, { fill = true }) end
   text(g, x + 22, y, label, 'medium')
-  hits[#hits + 1] = { x = x - 16, y = y - 10, w = 200, h = 40, act = act, item = id }
+  hits[#hits + 1] = { x = x - 16, y = y - 10, w = w or 200, h = 40, act = act, item = id }
 end
 
 function U.style_screen(g)
@@ -592,16 +578,17 @@ function U.style_screen(g)
   back(g, hits, 'settings')
   local land = W > H
   text(g, M, 84, 'Display', 'large')
-  -- clock faces in two columns; screen orientation below (portrait) or beside (landscape)
-  local colw = land and 170 or (W - 2 * M) // 2
+  -- clock faces in two columns (three in landscape); screen orientation below or beside them
+  local ncol = land and 3 or 2
+  local colw = land and 150 or (W - 2 * M) // 2
   local y0 = 150
   text(g, M, y0, 'Clock', 'small')
-  local rows = (#FACES.list + 1) // 2
+  local rows = (#FACES.list + ncol - 1) // ncol
   for i, f in ipairs(FACES.list) do
     local col, row = (i - 1) // rows, (i - 1) % rows
-    choice(g, hits, M + col * colw, y0 + 36 + row * (land and 38 or 44), f.name, f.id == U.style, 'style', f.id)
+    choice(g, hits, M + col * colw, y0 + 36 + row * (land and 38 or 44), f.name, f.id == U.style, 'style', f.id, colw)
   end
-  local x2 = land and (M + 2 * colw + 30) or M
+  local x2 = land and (M + ncol * colw + 20) or M
   local y2 = land and y0 or (y0 + 36 + rows * 44 + 24)
   text(g, x2, y2, 'Screen', 'small')
   local y = y2 + 36
@@ -626,6 +613,30 @@ function U.deck_screen(g, skins, current)
     y = y + 48
   end
   text(g, M, y + 20, fit('Or long-press the player, or tap its name at the top.', 'small', W - 2 * M), 'small')
+  return hits
+end
+
+function U.lock_screen(g, supported, on)
+  local hits = {}
+  g:clear()
+  back(g, hits, 'settings')
+  text(g, M, 84, 'Lock screen', 'large')
+  local y = 150
+  local notes
+  if supported then
+    choice(g, hits, M, y, 'Inkling', on, 'lock_set', true)
+    choice(g, hits, M, y + 48, "The reader's own", not on, 'lock_set', false)
+    y = y + 120
+    notes = { 'Shows your clock face, the date, your next event, and whether anyone needed you when you left Inkling.',
+              "It can't show new notifications: the reader turns Bluetooth off while it's locked. Open Inkling to catch up.",
+              'It wakes once a minute to move the clock, which uses a little battery.' }
+  else
+    notes = { "This reader can't use an app as its lock screen. A firmware update may add it." }
+  end
+  for _, n in ipairs(notes) do
+    for _, l in ipairs(C.wrap(F('small'), n, W - 2 * M)) do text(g, M, y, l, 'small'); y = y + 26 end
+    y = y + 10
+  end
   return hits
 end
 

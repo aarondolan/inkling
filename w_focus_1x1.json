@@ -1,0 +1,46 @@
+{
+ "nodes": [
+  {
+   "type": "text",
+   "x": 20,
+   "y": 16,
+   "w": 172,
+   "h": 30,
+   "style": "label",
+   "value": "Focus"
+  },
+  {
+   "type": "ring",
+   "x": 46,
+   "y": 62,
+   "w": 120,
+   "h": 120,
+   "stroke": 8,
+   "field": "ring",
+   "when": "ring"
+  },
+  {
+   "type": "text",
+   "x": 50,
+   "y": 106,
+   "w": 112,
+   "h": 32,
+   "style": "caption",
+   "align": "center",
+   "valign": "middle",
+   "field": "left",
+   "when": "left"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 90,
+   "w": 172,
+   "h": 64,
+   "style": "label",
+   "lines": 2,
+   "field": "off",
+   "when": "off"
+  }
+ ]
+}

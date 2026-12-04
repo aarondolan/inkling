@@ -1,4 +1,5 @@
 index.lua
+lock.lua
 *.xtapp
 dist/
 __pycache__/

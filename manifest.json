@@ -1,13 +1,50 @@
 {
   "app_id": "inkling",
   "display_name": "Inkling",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "Inkling contributors",
   "description": "Do I need my phone right now? Your iPhone notifications, people first, on your reader, so the phone can stay locked.",
   "entry": "index.lua",
-  "api": "2.19",
+  "api": "2.29",
   "permissions": [
     "ble",
     "net"
+  ],
+  "lockscreen": {
+    "enabled": true,
+    "entry": "lock.lua",
+    "interval_sec": 60
+  },
+  "widgets": [
+    {
+      "id": "clock",
+      "name": "Clock",
+      "layouts": {
+        "1x1": "w_clock_1x1.json",
+        "2x1": "w_clock_2x1.json",
+        "2x2": "w_clock_2x2.json"
+      }
+    },
+    {
+      "id": "next",
+      "name": "Up next",
+      "layouts": {
+        "2x1": "w_next_2x1.json"
+      }
+    },
+    {
+      "id": "focus",
+      "name": "Focus",
+      "layouts": {
+        "1x1": "w_focus_1x1.json"
+      }
+    },
+    {
+      "id": "week",
+      "name": "Interruptions",
+      "layouts": {
+        "2x1": "w_week_2x1.json"
+      }
+    }
   ]
 }

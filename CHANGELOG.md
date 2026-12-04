@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+- **Lock screen** (Settings → Lock screen): your clock face while the reader is locked, with the
+  date, your next event, and whether anyone needed you when you left Inkling (counts only, never
+  names or messages). It can't receive new notifications: the reader turns Bluetooth off while
+  locked. It wakes once a minute to move the clock.
+- **Home screen widgets**: Clock (1x1, 2x1, 2x2), Up next (your calendar, moving on as each event
+  ends), Focus (a countdown ring) and Interruptions (notifications a day this week). Tap one to
+  open Inkling on that page.
+- **Holiday clock faces**: Snow globe (snow that resettles every minute, the time cut into the
+  base) and Sweater (a knitted jumper with reindeer).
+- **Holiday player skins**: Music box (a turning snowflake, a pinned drum, the winding key is the
+  volume) and Radio (an arched cabinet radio with holly; the grille pulses while it plays).
+- Display settings fit all 16 faces in landscape.
+- **Needs newer firmware:** the manifest asks for API 2.29 (widgets need it). Readers that
+  installed 1.1.1 on older firmware need a firmware update first.
+
 ## 1.1.1
 
 - **Stay awake** (Settings): the reader no longer powers itself off while charging, so Inkling stays
