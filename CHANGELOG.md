@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- **Stay awake** (Settings): the reader no longer powers itself off while charging, so Inkling stays
+  connected on a desk. Choose Always or Never instead.
+- An **app icon** in the Ink App list.
+- The manifest asks for API 2.19 instead of 2.38, so readers on older firmware can install it.
+
 ## 1.1.0
 
 - **Music**: an 8-bit cassette player for whatever is playing on the iPhone (Apple Media Service,
@@ -7,10 +14,6 @@
 - **Player skins**: Cassette, Boombox, Turntable and Hi-Fi. Tap the name at the top, long-press
   the player, or use Settings → Music player.
 - **Mini controls on the clock**: previous, play/pause and next with the title while music plays.
-- **Stay awake** (Settings): the reader no longer powers itself off while charging, so Inkling stays
-  connected on a desk. Choose Always or Never instead.
-- An **app icon** in the Ink App list.
-- The manifest asks for API 2.19 instead of 2.38, so readers on older firmware can install it.
 - **Settings** on the home screen (Display, Rules, Insights, Pair iPhone), out of the Can wait list.
 - The **Back** button goes back one screen instead of leaving Inkling; on the clock it leaves.
 - **Clock** link on the "needs you" screen: the clock with "Tap to see who"; someone new brings the people back.
