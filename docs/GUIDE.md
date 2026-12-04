@@ -112,9 +112,12 @@ pauses, **left/right** skip, **up/down** change the volume.
 It uses the same pairing as notifications. Track details arrive when something starts playing;
 tap **Refresh** if the player stays empty while music plays. Long titles may arrive cut short.
 
-**Skins.** The player comes in four looks: **Cassette**, **Boombox** (the speakers turn the
+**Skins.** The player comes in six looks: **Cassette**, **Boombox** (the speakers turn the
 volume down and up, the tuning dial is the progress), **Turntable** (the arm moves in as the song
-plays, the pitch slider is the volume) and **Hi-Fi** (VU meters and a volume knob). To switch,
+plays, the pitch slider is the volume), **Hi-Fi** (VU meters and a volume knob), and for the
+holidays **Music box** (a snowflake turns while it plays; the winding key's bow turns the volume
+up, its shaft down) and **Radio** (an arched radio with holly; the grille's left half turns the
+volume down, its right half up). To switch,
 tap the skin's name at the top of the player, long-press the player, or go to
 Settings → Music player.
 
@@ -129,6 +132,7 @@ becomes small controls: previous, play/pause, next, then the title. Tap the titl
   your phone) goes with it. **While charging** (the default) keeps it on when plugged in;
   **Always** keeps it on when running on battery too, which drains it faster; **Never** leaves it
   to the reader's own setting.
+- **Lock screen**: use Inkling as the reader's lock screen (see below), or give it back.
 - **Rules**: everything you set with Always show, Can wait and Hide. Tap a rule to remove it.
 - **Insights**: which apps interrupt you most.
 - **Pair iPhone**: pair again, or pair a different phone.
@@ -162,8 +166,33 @@ connected.
 **Settings → Display** lets you choose:
 
 - **Clock**: Analog, Roman, Station, Words, Digits, Stack, Bars, Dots, Pixel, Handheld, Quest,
-  Neon, Glitch or HUD. You can also **long-press the clock** to step through them.
+  Neon, Glitch, HUD, and for the holidays Snow globe and Sweater. You can also **long-press the
+  clock** to step through them.
 - **Screen**: Portrait, Landscape, or either one flipped, for standing the reader on a desk.
+
+### Lock screen
+
+**Settings → Lock screen → Inkling**, then confirm on the reader. While the reader is locked it
+shows your clock face, the date and your next event today, and what Inkling saw when you left it:
+how many people needed you and how many things could wait, with the time. That part disappears
+after 12 hours.
+
+The lock screen **can't receive new notifications**: the reader turns Bluetooth off while it is
+locked, for every app. It wakes once a minute to move the clock, which uses a little battery.
+To stop, choose **The reader's own** on the same page, or pick another lock screen in the
+reader's settings.
+
+### Widgets
+
+On the reader's home screen (the Dynamic Desk), add any of Inkling's widgets:
+
+- **Clock**: an analog clock (1x1 and 2x2), or the time, the day and a small dial (2x1).
+- **Up next**: today's next event from your calendar; when it ends, the next one shows.
+- **Focus**: a ring counting down your focus time.
+- **Interruptions**: notifications a day over the last week, today on the right.
+
+The reader draws them on its own, without running Inkling. Up next and Interruptions catch up
+when you open Inkling. Tap a widget to open Inkling on its page.
 
 ### Your calendar
 
@@ -194,7 +223,8 @@ What Inkling does store, in `XTApps/inkling/files/` on the SD card:
 | `apps.txt` | App names your iPhone reported (for example "co.example.app → Example") |
 | `rules.txt` | Your Always show / Can wait / Hide choices (app and sender name) |
 | `insights.txt` | Notification counts per app per day, for the last 7 days |
-| `style.txt`, `orientation.txt`, `focus.txt` | Display and focus settings |
+| `style.txt`, `orientation.txt`, `focus.txt`, `deck.txt`, `awake.txt` | Display, player, focus and stay-awake settings |
+| `lock.txt` | For the lock screen: when you left Inkling, your clock face, how many people needed you and how many could wait (counts only), focus, and the titles and times of today's remaining events |
 | `calendar.txt` | Your calendar address, only if you add one |
 
 Uninstalling Inkling deletes this folder.
@@ -204,7 +234,7 @@ Uninstalling Inkling deletes this folder.
 - **First-time pairing has been tested on one setup.** If pairing doesn't finish, keep nRF
   Connect's advertiser on and open, then tap **Pair** again. Please open an issue if it still fails.
 - **The app only works while it's open.** Inkling can't watch for notifications while you read
-  a book or while the reader sleeps.
+  a book or while the reader sleeps; the lock screen shows only what Inkling saw when you left it.
 - **Calendar alerts only.** Without `calendar.txt`, the reader shows events only when your
   iPhone alerts you about them (usually about 10 minutes before).
 - **Insights count only while connected.** Notifications that arrive while Inkling is closed

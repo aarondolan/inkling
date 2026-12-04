@@ -1,5 +1,6 @@
--- Inkling: the Music screen, an 8-bit music player in one of four skins (like the clock faces):
--- a portable cassette player, a boombox, a turntable and a hi-fi receiver. Each player is one
+-- Inkling: the Music screen, an 8-bit music player in one of six skins (like the clock faces):
+-- a portable cassette player, a boombox, a turntable, a hi-fi receiver, and for the holidays a
+-- music box and an arched cabinet radio. Each player is one
 -- bitmap of fat pixels (pix.lua) drawn as merged boxes; the title goes on top in finer pixels.
 -- Every skin uses the same 72 x 110 canvas and says where its keys, volume and title go, so the
 -- screen around it (tap areas, title, length, notes) is shared.
@@ -156,7 +157,8 @@ local function vol_of(st) return st.volume or 0.5 end
 
 ------------------------------------------------------------------ the skins
 -- each returns bitmap, spec: spec.taps = { {x, y, w, h, item}, ... } and spec.label = {x, y, w, h,
--- lines} (where the title goes), spec.length = {x, cy} (the song's length, beside the counter);
+-- lines} (where the title goes), spec.length = {x, cy, prefix?} (the song's length, beside the
+-- counter, after 'OF ' or the given prefix);
 -- all in fat pixels from the player's top-left
 local SK = {}
 
@@ -301,8 +303,115 @@ SK.hifi = function(st, now)
   return b, { taps = taps, label = { 6, 12, 60, 14, 2 }, length = { 44, 36 } }
 end
 
+------------------------------------------------------------------ holiday skins
+-- Music box: the lid stands open with the title inside it, a snowflake turns on its spindle while
+-- the song plays, the pinned drum rolls under the comb, and the winding key is the volume
+local function flake(b, cx, cy, a)
+  for k = 0, 5 do
+    local ang = a + k * math.pi / 3
+    local c, s = math.cos(ang), math.sin(ang)
+    local ex, ey = cx + math.floor(c * 7 + 0.5), cy + math.floor(s * 7 + 0.5)
+    P.line(b, cx, cy, ex, ey)
+    local mx, my = cx + c * 4, cy + s * 4                 -- a little V on each arm
+    for _, d in ipairs({ 1, -1 }) do
+      local bang = ang + d * 0.8
+      P.set(b, math.floor(mx + math.cos(bang) * 2 + 0.5), math.floor(my + math.sin(bang) * 2 + 0.5))
+    end
+  end
+end
+
+SK.musicbox = function(st, now)
+  local b = P.new(CW, CH)
+  local has = MD.has_track(st)
+  local on = has and st.playing
+  local e = has and MD.elapsed(st, now) or 0
+  P.rframe(b, 0, 0, CW, 27, 2, 3)                   -- the lid, open; the title goes inside it
+  P.frame(b, 4, 4, 64, 19)
+  P.fill(b, 6, 26, 4, 3); P.fill(b, 62, 26, 4, 3)   -- hinges
+  P.rframe(b, 0, 28, CW, 70, 2, 3)                  -- the box
+  P.frame(b, 4, 32, 48, 22)                         -- the recess: a snowflake on a spindle
+  flake(b, 28, 42, on and (e * 0.6) or 0)
+  P.fill(b, 27, 50, 3, 3)
+  P.circle(b, 62, 37, 4); P.set(b, 62, 37)          -- the winding key: the volume
+  P.fill(b, 61, 41, 3, 10)
+  P.fill(b, 58, 48, 3, 1); P.fill(b, 58, 50, 3, 1)
+  local lit = math.floor((st.volume or 0) * 9 + 0.5)
+  for i = 0, 8 do
+    if i < lit then P.fill(b, 6 + i * 5, 56, 3, 2) else P.set(b, 7 + i * 5, 57) end
+  end
+  P.frame(b, 4, 59, 64, 11)                         -- the comb over the pinned drum
+  for x = 7, 64, 3 do P.fill(b, x, 60, 1, 3) end
+  P.fill(b, 6, 63, 60, 1)
+  local shift = math.floor(e) % 6
+  for i = 0, 11 do                                  -- pins roll by as the song plays
+    local x = 7 + ((i * 5 + shift) % 58)
+    P.set(b, x, 65 + (i * 7) % 3)
+  end
+  local taps = transport(b, st, { 6, 22, 38, 54 }, 72, 13, 10)
+  counter(b, st, now, 5, 83)
+  P.frame(b, 45, 90, 22, 4)                         -- progress, beside the counter
+  local pw = has and math.floor(20 * MD.progress(st, now) + 0.5) or 0
+  if pw > 0 then P.fill(b, 46, 91, pw, 2) end
+  volkeys(b)
+  taps[#taps + 1] = { 56, 31, 13, 11, 'vol_up' }     -- the key's bow turns it up, its shaft down
+  taps[#taps + 1] = { 56, 42, 13, 12, 'vol_down' }
+  return b, { taps = taps, label = { 5, 5, 62, 17, 2 }, length = { 45, 86 } }
+end
+
+-- Radio: an arched cabinet radio with holly on top: the grille's slats light up with the music,
+-- the title sits in the dial window and the needle under it is the progress
+local function arch_top(cx, cy, r, x)                -- the y of an arch's top edge at column x
+  local d = x - cx
+  return cy - math.floor(math.sqrt(math.max(0, r * r - d * d)) + 0.5)
+end
+
+local function arch(b, cx, cy, r, x0, x1)           -- an arch's top edge, joined up where it is steep
+  local px, py
+  for x = x0, x1 do
+    local y = arch_top(cx, cy, r, x)
+    if px then P.line(b, px, py, x, y) end
+    px, py = x, y
+  end
+end
+
+SK.radio = function(st, now)
+  local b = P.new(CW, CH)
+  local has = MD.has_track(st)
+  local on = has and st.playing
+  local e = has and MD.elapsed(st, now) or 0
+  for _, l in ipairs({ { 29, -1 }, { 43, 1 } }) do  -- holly: two pointed leaves and three berries
+    local x0, d = l[1], l[2]
+    P.fill(b, x0 - 4, 3, 9, 1); P.fill(b, x0 - 2, 2, 5, 1); P.fill(b, x0 - 2, 4, 5, 1)
+    P.set(b, x0 - 5 * d, 2); P.set(b, x0 + 5 * d, 4); P.set(b, x0, 1); P.set(b, x0, 5)
+  end
+  P.disc(b, 34, 2, 1); P.disc(b, 38, 2, 1); P.disc(b, 36, 0, 1)
+  arch(b, 36, 37, 30, 6, 66); arch(b, 36, 38, 30, 7, 65)    -- the cabinet: an arch on straight sides
+  P.fill(b, 6, 37, 2, 60); P.fill(b, 64, 37, 2, 60); P.fill(b, 6, 95, 60, 2)
+  arch(b, 36, 34, 20, 16, 56)                        -- the grille
+  P.fill(b, 16, 34, 1, 12); P.fill(b, 56, 34, 1, 12); P.fill(b, 16, 46, 41, 1)
+  local roll = (math.floor(e) // 3) % 2
+  for x = 19, 54, 3 do                               -- slats; while it plays every other one fills
+    local top = arch_top(36, 34, 20, x) + 2
+    if on and (x // 3) % 2 == roll then P.fill(b, x, top, 2, 45 - top) else P.fill(b, x, top, 1, 45 - top) end
+  end
+  local lit = math.floor((st.volume or 0) * 9 + 0.5)    -- volume ticks under the grille
+  for i = 0, 8 do
+    if i < lit then P.fill(b, 27 + i * 2, 48, 1, 2) else P.set(b, 27 + i * 2, 49) end
+  end
+  counter(b, st, now, 9, 51)
+  P.frame(b, 9, 66, 54, 12)                          -- the dial window: the title goes here
+  P.frame(b, 9, 80, 54, 3)                           -- the needle under it: the progress
+  if has then P.fill(b, 10 + math.floor(MD.progress(st, now) * 51 + 0.5), 79, 1, 5) end
+  local taps = transport(b, st, { 9, 23, 37, 51 }, 85, 12, 9)
+  volkeys(b)
+  taps[#taps + 1] = { 16, 14, 20, 32, 'vol_down' }   -- the grille's left half turns it down, right up
+  taps[#taps + 1] = { 36, 14, 21, 32, 'vol_up' }
+  return b, { taps = taps, label = { 10, 67, 52, 10, 1 }, length = { 47, 57, '/' } }
+end
+
 D.SKINS = { { id = 'cassette', name = 'Cassette' }, { id = 'boombox', name = 'Boombox' },
-            { id = 'turntable', name = 'Turntable' }, { id = 'hifi', name = 'Hi-Fi' } }
+            { id = 'turntable', name = 'Turntable' }, { id = 'hifi', name = 'Hi-Fi' },
+            { id = 'musicbox', name = 'Music box' }, { id = 'radio', name = 'Radio' } }
 D.skin = 'cassette'
 function D.valid(id) return SK[id] ~= nil end
 function D.next(id)
@@ -370,7 +479,7 @@ function D.screen(g, st, now, W, H, id)
     label(g, st, x0 + l[1] * px, y0 + l[2] * px, l[3] * px, l[4] * px, fpx, l[5])
     if st.duration and st.duration > 0 and spec.length then   -- the length, beside the counter
       local lb = P.new(24 * px // fpx, 7)
-      P.text(lb, 0, 0, P.glyphs('OF ' .. MD.mmss(st.duration)))
+      P.text(lb, 0, 0, P.glyphs((spec.length[3] or 'OF ') .. MD.mmss(st.duration)))   -- [3]: a shorter prefix
       P.draw(g, lb, x0 + spec.length[1] * px, y0 + spec.length[2] * px - 3 * fpx, fpx)
     end
   end

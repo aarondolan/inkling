@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build Inkling: bundle src/*.lua -> index.lua, run the offline tests, lint, pack, copy to the reader.
+# Build Inkling: bundle src/*.lua -> index.lua + lock.lua, run the offline tests, lint, pack, copy to the reader.
 #   bash build.sh   (see README: Building from source)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -18,6 +18,9 @@ tail -1 /tmp/inkling_smoke.txt
 "$PY" "$HERE/tests/test_smoke.py" --numeric > /tmp/inkling_smoke_n.txt || { cat /tmp/inkling_smoke_n.txt; exit 1; }
 tail -1 /tmp/inkling_smoke_n.txt
 "$PY" "$TOOLS/tools/lualint55.py" "$HERE/index.lua"
+"$PY" "$TOOLS/tools/lualint55.py" "$HERE/lock.lua"
+"$PY" "$HERE/tests/test_lock.py" > /tmp/inkling_lock.txt || { cat /tmp/inkling_lock.txt; exit 1; }
+tail -1 /tmp/inkling_lock.txt
 "$PY" "$TOOLS/xtpack.py" "$HERE"
 ls -la "$HERE/inkling.xtapp"
 

@@ -82,6 +82,14 @@ local all_cbs = {}
 fake.ble = { connect = function(_, opts, callbacks) cbs = callbacks; all_cbs[#all_cbs + 1] = callbacks
                                                     return { close = function() end } end }
 
+local widgets, lockst = {}, { default = false, calls = {} }   -- desk widgets (2.25), lock screen
+fake.widget = { publish = function(_, id, snap) widgets[id] = snap; return true end }
+fake.lockscreen = {
+  is_default = function() return lockst.default end,
+  set_default = function() lockst.calls[#lockst.calls + 1] = 'set'; lockst.default = true end,
+  clear_default = function() lockst.calls[#lockst.calls + 1] = 'clear'; lockst.default = false end,
+}
+
 local function run_timers(max_ms)
   for _ = 1, 50 do
     local batch = timers; timers = {}
@@ -95,9 +103,11 @@ local function run_timers(max_ms)
 end
 
 local textpos = {}                                  -- the last frame's texts and where they were drawn
+local SIZE = {}                                     -- set: frames are drawn at this size (landscape)
 local function g()
   local rec = {}
   local G = {}
+  if SIZE[1] then G.size = function() return SIZE[1], SIZE[2] end end
   textpos = {}
   for _, k in ipairs({ 'clear', 'rect', 'line', 'circle', 'image', 'round_rect', 'polygon', 'arc' }) do
     G[k] = function(self) rec[#rec + 1] = k end
@@ -174,6 +184,9 @@ return {
   n_connects = function() return #all_cbs end,
   drop = function() cbs.on_disconnect(fake, conn, 'timeout') end,
   set_ctx = function() ctx = fake end,
+  widget = function(id) return widgets[id] end,
+  lock_calls = function() return table.concat(lockst.calls, ' ') end,
+  set_size = function(w, h) SIZE[1], SIZE[2] = w, h end,
 }
 '''
 
@@ -353,7 +366,13 @@ check('turntable draw budget', n < 900, n)
 H.tap_text('Turntable'); t, n = H.screen_text()
 check('-> hi-fi', 'Hi-Fi' in t and 'The Beatles' in t, t)
 check('hi-fi draw budget', n < 900, n)
-H.tap_text('Hi-Fi'); t, _ = H.screen_text()
+H.tap_text('Hi-Fi'); t, n = H.screen_text()
+check('-> music box', 'Music box' in t and 'The Beatles' in t, t)
+check('music box draw budget', n < 900, n)
+H.tap_text('Music box'); t, n = H.screen_text()
+check('-> radio', 'Radio' in t and 'The Beatles' in t, t)
+check('radio draw budget', n < 900, n)
+H.tap_text('Radio'); t, _ = H.screen_text()
 check('-> back to cassette', 'Cassette' in t, t)
 H.key('back')
 t, _ = H.screen_text()
@@ -413,6 +432,72 @@ H.set_charging(True); H.tap_text('While charging')
 check('while charging + plugged in -> held', H.awake_calls() == '600000 0 600000', H.awake_calls())
 H.set_charging(False); H.run_timers(300000)
 check('unplugged -> released at the next check', H.awake_calls().endswith('600000 0'), H.awake_calls())
+
+# desk widgets: published at load; Focus follows a focus starting
+w = H.widget('clock')
+check('clock widget published', w is not None and w['t']['clock'] == 'HH:mm', w)
+w = H.widget('next')
+check('up-next widget without a calendar', w is not None and w['title'] == 'No calendar yet', w and w['title'])
+w = H.widget('week')
+check('interruptions widget: 7 days', w is not None and len(list(w['week'].values())) == 7, w)
+while H.back_key(): pass
+H.tap_text('Focus'); H.tap_text('25 minutes')
+w = H.widget('focus')
+check('focus widget: a 25-minute ring', w['ring'] is not None and w['ring']['to'] - w['ring']['from'] == 1500, w)
+H.tap_text('End focus')
+check('focus widget: off', H.widget('focus')['off'] is not None)
+
+# the lock screen: Settings -> Lock screen asks the host; leaving writes the snapshot (counts only)
+H.tap_text('Settings'); H.tap_text('Lock screen'); t, _ = H.screen_text()
+check('lock screen setting', 'Inkling' in t and "The reader's own" in t and 'Bluetooth' in t, t)
+H.tap_text('Inkling')
+check('choosing Inkling asks the host', H.lock_calls() == 'set', H.lock_calls())
+check('a snapshot is ready before the first lock', 'needs\t' in str(H.files['lock.txt']), H.files['lock.txt'])
+H.tap_text("The reader's own")
+check('giving it back', H.lock_calls() == 'set clear', H.lock_calls())
+H.back_key()
+H.files['lock.txt'] = None
+lua.globals().on_leave(H.fake)
+lt = str(H.files['lock.txt'])
+check('on_leave writes lock.txt', lt.startswith('at\t') and 'style\t' in lt and 'wait\t' in lt, lt)
+check('lock.txt holds no names or messages', 'Sam' not in lt and 'Hi' not in lt and 'Beatles' not in lt, lt)
+
+# Up next: the day's events as a timeline; when one ends, the next one shows
+ICS = '\r\n'.join(['BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:a', 'DTSTART:20261127T230000Z', 'DTEND:20261127T233000Z', 'SUMMARY:Carols', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:b', 'DTSTART:20261127T234000Z', 'DTEND:20261127T235000Z', 'SUMMARY:Wrap presents', 'END:VEVENT',
+    'END:VCALENDAR', ''])
+H.files['calendar.txt'] = 'https://example.com/cal.ics'
+H.fake.net = lua.table_from({'request': lua.eval('''function(ics) return function(_, req, fn)
+  fn(ctx, { ok = true, status = 200, body = ics }); return {} end end''')(ICS)})
+lua.globals().on_load(H.fake)
+w = H.widget('next')
+tl = [w['title']['timeline'][i] for i in (1, 2)] if w and w['title'] and not isinstance(w['title'], str) else []
+check('up next: the first event, then the next at its end', w is not None and not isinstance(w['title'], str)
+      and w['title']['text'] == 'Carols' and tl[0]['text'] == 'Wrap presents' and tl[1]['text'] == 'Nothing else today'
+      and tl[0]['at'] == 1795820400 + 1800 and w['when']['text'] == '23:00 - 23:30', w and w['title'])
+check('up next: 1 more today, then none', w['more']['text'] == '1 more today', w['more']['text'])
+H.fake.net = lua.table_from({'request': lua.eval('function() return {} end')})
+H.files['calendar.txt'] = None
+
+# landscape Display page: three columns of faces; each name selects its own face
+H.set_size(800, 480)
+while H.back_key(): pass
+H.tap_text('Settings'); H.tap_text('Display')
+wrong = []
+for fid, name in (('analog', 'Analog'), ('handheld', 'Handheld'), ('neon', 'Neon'), ('glitch', 'Glitch'),
+                  ('globe', 'Snow globe'), ('sweater', 'Sweater'), ('dots', 'Dots')):
+    H.tap_text(name)
+    if H.files['style.txt'] != fid: wrong.append((name, H.files['style.txt']))
+check('landscape Display: every face taps to itself', not wrong, wrong)
+H.set_size(480, 800)
+while H.back_key(): pass
+
+# opened from a desk widget: straight to its page
+H.fake.launch = lua.table_from({'source': 'widget', 'widget': 'focus', 'open': lua.table_from({'page': 'focus'})})
+lua.globals().on_load(H.fake)
+t, _ = H.screen_text()
+check('widget tap opens its page', 'Focus' in t and '25 minutes' in t, t)
 
 total = ran[0]
 print(f'{total - len(fails)}/{total} smoke checks passed' + (' (numeric handles)' if NUMERIC else ''))

@@ -107,11 +107,67 @@ H.back_key()
 # the music player in each skin, side by side
 H.tap_text('Northern Lights')
 skins = []
-for name in ('Cassette', 'Boombox', 'Turntable', 'Hi-Fi'):
+NAMES = ('Cassette', 'Boombox', 'Turntable', 'Hi-Fi', 'Music box', 'Radio')
+for name in NAMES:
     skins.append(shot(border=True))
     H.tap_text(name)                                    # the skin's name at the top: the next skin
-sheet = Image.new("L", (4 * 362 + 3 * 10, 602), 255)
+sheet = Image.new("L", (len(NAMES) * 362 + (len(NAMES) - 1) * 10, 602), 255)
 for i, im in enumerate(skins):
     sheet.paste(im.resize((362, 602), Image.LANCZOS), (i * 372, 0))
 sheet.save(os.path.join(OUT, 'music-skins.png'))
+# --- the holidays: two clock faces, two players, and the lock screen (docs/images/holiday/)
+HOL = os.path.join(OUT, 'holiday')
+os.makedirs(HOL, exist_ok=True)
+H.back_key()                                            # the music player -> the clock
+for u in (10, 11, 12): H.ns(2, 4, u)                    # the people are answered: a clear clock
+H.run_timers(3000)
+def face(name):
+    H.tap_text('Settings'); H.tap_text('Display'); H.tap_text(name)
+    while H.back_key(): pass
+face('Snow globe')
+globe = shot(); globe.save(os.path.join(HOL, 'face-snow-globe.png'))
+shot(None, 800, 480).save(os.path.join(HOL, 'face-snow-globe-landscape.png'))
+face('Sweater')
+sweater = shot(); sweater.save(os.path.join(HOL, 'face-sweater.png'))
+shot(None, 800, 480).save(os.path.join(HOL, 'face-sweater-landscape.png'))
+players = []
+H.tap_text('Northern Lights')                           # Cassette -> ... -> Music box -> Radio
+for name in ('Cassette', 'Boombox', 'Turntable', 'Hi-Fi'): H.tap_text(name)
+for name, file in (('Music box', 'player-music-box'), ('Radio', 'player-radio')):
+    im = shot(); im.save(os.path.join(HOL, file + '.png')); players.append(im)
+    H.tap_text(name)
+H.back_key()
+
+# the lock screen runs on its own (lock.lua), from the snapshot Inkling leaves when it closes
+lock_lua = lua54.LuaRuntime(encoding='utf-8', unpack_returned_tuples=True)
+lock_lua.globals().PYM = lambda px, s: int(pil_font(int(px)).getlength(s))
+LG = lock_lua.table_from({'clear': g_clear, 'size': g_size, 'rect': g_rect, 'line': g_line, 'circle': g_circle,
+                          'text': g_text})
+def lock_shot(style, file):
+    d0 = EPOCH - EPOCH % 86400
+    snap = (f'at\t{EPOCH - 600}\nstyle\t{style}\nneeds\t2\nwait\t3\n'
+            f'ev\t{d0 + 15 * 3600}\t{d0 + 15 * 3600 + 1800}\tCarol singing\n')
+    fake = lock_lua.execute("""local snap, t = ...
+      local function font(px) return { px = px, measure = function(_, s) return PYM(px, s) end } end
+      return { fonts = { small = font(20), medium = font(24), large = font(30) },
+               storage = { read = function(_, n) if n == 'lock.txt' then return snap end end },
+               clock = { now = function() return { valid = true, epoch_sec = t, hour = (t % 86400) // 3600,
+                                                    minute = (t % 3600) // 60, second = 0 } end } }""", snap, EPOCH)
+    lock_lua.execute(open(os.path.join(ROOT, 'lock.lua'), encoding='utf-8').read())
+    lock_lua.globals().on_load(fake)
+    cv.w, cv.h = 480, 800
+    lock_lua.globals().on_draw(fake, LG)
+    framed = Image.new('L', (482, 802), 160); framed.paste(cv.img, (1, 1))
+    framed.save(os.path.join(HOL, file + '.png'))
+    return framed
+lock_globe = lock_shot('globe', 'lock-snow-globe')
+lock_shot('sweater', 'lock-sweater')
+
+# the README's strip: the lock screen, the sweater, both players
+row = [lock_globe, sweater] + players
+sheet = Image.new('L', (len(row) * 362 + (len(row) - 1) * 10, 602), 255)
+for i, im in enumerate(row):
+    sheet.paste(im.resize((362, 602), Image.LANCZOS), (i * 372, 0))
+sheet.save(os.path.join(OUT, 'holiday.png'))
+
 print('screenshots written to', os.path.abspath(OUT))

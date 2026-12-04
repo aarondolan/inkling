@@ -2,13 +2,31 @@
 -- face works in portrait and landscape. 1-bit ink, filled/outlined rects, lines and circles
 -- only (the proven primitives); each face stays well under the ~1024 draw commands per frame.
 -- Styles: classic (analog, roman, station), modern (digits, stack, bars, dots),
--- 8-bit (pixel, handheld, quest), cyberpunk (neon, glitch, hud). "words" is laid out by ui.lua.
+-- 8-bit (pixel, handheld, quest), cyberpunk (neon, glitch, hud), holiday (globe, sweater).
+-- "words" is laid out by ui.lua (F.time_words is its sentence; the lock screen uses it too).
 
 local F = {}
 
 local function hm(t)
   local day = t % 86400
   return day // 3600, (day % 3600) // 60
+end
+
+local HOURS = { 'twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven' }
+local MINS = { [5] = 'five past', [10] = 'ten past', [15] = 'quarter past', [20] = 'twenty past',
+               [25] = 'twenty-five past', [30] = 'half past', [35] = 'twenty-five to', [40] = 'twenty to',
+               [45] = 'quarter to', [50] = 'ten to', [55] = 'five to' }
+function F.time_words(t)
+  local day = t % 86400
+  local h, mi = day // 3600, (day % 3600) // 60
+  local r = ((mi + 2) // 5) * 5                  -- nearest five minutes
+  if r == 60 then r = 0; h = h + 1 end
+  local hh = (r > 30) and (h + 1) or h
+  local name = HOURS[(hh % 12) + 1]
+  if hh % 24 == 0 and r == 0 then return "It's midnight." end
+  if hh % 24 == 12 and r == 0 then return "It's noon." end
+  if r == 0 then return "It's " .. name .. " o'clock." end
+  return "It's " .. MINS[r] .. ' ' .. name .. '.'
 end
 
 ------------------------------------------------------------------ shared drawing
@@ -367,6 +385,125 @@ function F.hud(g, cx, cy, bw, bh, t)
   brackets(g, cx - bw // 2 + 6, cy - bh // 2 + 6, bw - 12, bh - 12, 34, 4)
 end
 
+------------------------------------------------------------------ holiday (8-bit, one bitmap each)
+local P = require('pix')
+
+-- the bitmap b drawn centred in the face's box at the largest whole scale that fits
+local function fat(g, b, cx, cy, bw, bh)
+  local px = math.max(2, math.min(bw // b.w, bh // b.h))
+  return P.draw(g, b, cx - (b.w * px) // 2, cy - (b.h * px) // 2, px)
+end
+
+-- a small deterministic shuffle, so the snow moves once a minute and the same minute looks the same
+local function rnd(seed)
+  local s = seed % 2147483647
+  if s <= 0 then s = s + 2147483646 end
+  return function(n)
+    s = (s * 16807) % 2147483647
+    return s % n
+  end
+end
+
+-- Snow globe: a glass globe holding a tree and a snowman, snow that resettles every minute, and
+-- the time cut out of the wooden base
+function F.globe(g, cx, cy, bw, bh, t)
+  local h, mi = hm(t)
+  local b = P.new(64, 68)
+  local gx, gy, r = 32, 29, 27
+  P.circle(b, gx, gy, r); P.circle(b, gx, gy, r - 1)
+  for x = gx - 23, gx + 23 do                        -- the snowy ground: a gentle hill
+    local y = 44 + math.floor(2 * math.cos((x - gx) / 9) + 0.5)
+    P.set(b, x, y)
+  end
+  for i = 0, 22 do                                   -- the tree: a stepped triangle, three tiers
+    local y = 15 + i
+    local half = (i % 8) // 2 + i // 3
+    P.fill(b, 23 - half, y, 2 * half + 1, 1)
+  end
+  P.fill(b, 22, 38, 3, 4)                            -- its trunk
+  for _, o in ipairs({ { 23, 21 }, { 21, 26 }, { 26, 27 }, { 19, 32 }, { 24, 33 }, { 28, 35 }, { 17, 36 } }) do
+    P.set(b, o[1], o[2], false)                      -- ornaments: holes in the ink
+  end
+  P.set(b, 23, 11); P.fill(b, 22, 12, 3, 1); P.set(b, 23, 13); P.set(b, 21, 11); P.set(b, 25, 11)   -- the star
+  P.circle(b, 41, 38, 5)                             -- the snowman: body, head, eyes, hat, a scarf
+  P.circle(b, 41, 29, 4)
+  P.set(b, 40, 28); P.set(b, 42, 28); P.set(b, 41, 30)
+  P.fill(b, 38, 24, 7, 1); P.fill(b, 39, 20, 5, 4)
+  P.fill(b, 37, 33, 9, 1); P.fill(b, 44, 34, 1, 3)
+  P.set(b, 41, 36); P.set(b, 41, 39)
+  local roll = rnd(h * 60 + mi + 7)
+  local n = 0
+  for _ = 1, 80 do                                   -- snowflakes inside the glass, off the tree
+    if n >= 16 then break end
+    local x, y = gx - 22 + roll(45), gy - 22 + roll(36)
+    local dx, dy = x - gx, y - gy
+    if dx * dx + dy * dy < (r - 4) * (r - 4) and not P.get(b, x, y) and not P.get(b, x - 1, y)
+       and not P.get(b, x + 1, y) and not P.get(b, x, y - 1) and not P.get(b, x, y + 1) then
+      if roll(3) == 0 then P.set(b, x, y - 1); P.set(b, x - 1, y); P.set(b, x + 1, y); P.set(b, x, y + 1)
+      else P.set(b, x, y) end
+      n = n + 1
+    end
+  end
+  for i = 0, 11 do                                   -- the base: a trapezoid, the time cut out of it
+    local inset = 8 - (i * 2) // 3
+    P.fill(b, inset, 56 + i, 64 - 2 * inset, 1)
+  end
+  P.fill(b, 14, 54, 36, 2)
+  local keys = P.glyphs(string.format('%02d:%02d', h, mi))
+  local tx = 32 - P.width(keys) // 2
+  for _, k in ipairs(keys) do
+    local nb = P.new(6, 7)
+    P.text(nb, 0, 0, { k })
+    for y = 0, 6 do for x = 0, 5 do if P.get(nb, x, y) then P.set(b, tx + x, 58 + y, false) end end end
+    tx = tx + P.width({ k }) + 1
+  end
+  return fat(g, b, cx, cy, bw, bh)
+end
+
+-- Sweater: a knitted holiday jumper: zigzag rib, a row of snowflakes, the time in cross-stitch,
+-- two reindeer and a tree
+local FLAKE = { '0010100', '1001001', '0101010', '0011100', '0101010', '1001001', '0010100' }
+local DEER = {                                       -- facing right, 14 x 12
+  '00000000101000', '00000000011010', '00000000001100', '00000000001110', '00000000001111',
+  '00000000011000', '11111111110000', '01111111110000', '01111111110000', '01100000011000',
+  '01010000010100', '01010000010100' }
+local function stamp(b, rows, x0, y0, flip)
+  for r, row in ipairs(rows) do
+    for c = 1, #row do
+      if row:sub(c, c) == '1' then P.set(b, flip and (x0 + #row - c) or (x0 + c - 1), y0 + r - 1) end
+    end
+  end
+end
+local function zigzag(b, y, w)
+  for x = 0, w - 1 do
+    local k = x % 6
+    local d = k < 3 and k or 6 - k
+    P.set(b, x, y + d); P.set(b, x, y + d + 1)
+  end
+end
+function F.sweater(g, cx, cy, bw, bh, t)
+  local h, mi = hm(t)
+  local W = 84
+  local b = P.new(W, 70)
+  zigzag(b, 0, W)
+  for i = 0, 5 do stamp(b, FLAKE, 3 + i * 14, 7) end
+  P.fill(b, 0, 17, W, 26)                            -- a solid knit band, the time knitted in white:
+  local keys = P.glyphs(string.format('%02d:%02d', h, mi))  -- each stitch 3 wide, rows apart
+  local cols = P.width(keys)
+  local x0 = (W - cols * 3) // 2
+  local nb = P.new(cols, 7)
+  P.text(nb, 0, 0, keys)
+  for y = 0, 6 do for x = 0, cols - 1 do
+    if P.get(nb, x, y) then P.fill(b, x0 + x * 3, 20 + y * 3, 3, 2, false) end
+  end end
+  stamp(b, DEER, 10, 46, false)
+  stamp(b, DEER, W - 24, 46, true)
+  for i = 0, 8 do P.fill(b, 42 - i // 2 - (i % 2), 47 + i, 2 * (i // 2 + i % 2) + 1, 1) end   -- a tree
+  P.fill(b, 41, 56, 3, 2)
+  zigzag(b, 62, W)
+  return fat(g, b, cx, cy, bw, bh)
+end
+
 ------------------------------------------------------------------ registry
 F.list = {
   { id = 'analog',   name = 'Analog',   kind = 'Classic' },
@@ -383,6 +520,8 @@ F.list = {
   { id = 'neon',     name = 'Neon',     kind = 'Cyberpunk' },
   { id = 'glitch',   name = 'Glitch',   kind = 'Cyberpunk' },
   { id = 'hud',      name = 'HUD',      kind = 'Cyberpunk' },
+  { id = 'globe',    name = 'Snow globe', kind = 'Holiday' },
+  { id = 'sweater',  name = 'Sweater',  kind = 'Holiday' },
 }
 F.known = {}
 for _, f in ipairs(F.list) do F.known[f.id] = true end

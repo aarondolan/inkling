@@ -1,0 +1,41 @@
+{
+ "nodes": [
+  {
+   "type": "text",
+   "x": 20,
+   "y": 16,
+   "w": 400,
+   "h": 24,
+   "style": "caption",
+   "value": "Up next"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 48,
+   "w": 400,
+   "h": 76,
+   "style": "title",
+   "lines": 2,
+   "field": "title"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 132,
+   "w": 400,
+   "h": 30,
+   "style": "label",
+   "field": "when"
+  },
+  {
+   "type": "text",
+   "x": 20,
+   "y": 170,
+   "w": 400,
+   "h": 24,
+   "style": "caption",
+   "field": "more"
+  }
+ ]
+}

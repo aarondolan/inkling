@@ -108,7 +108,7 @@ states = [mk(available=True, title='Song', artist='A', duration=200.0, playing=T
           mk(available=True, title='Song', duration=200.0, playing=False, elapsed=199.0, volume=0.0),
           mk(available=True)]
 ids = [s.id for s in lst(D.SKINS)]
-check('four skins', ids == ['cassette', 'boombox', 'turntable', 'hifi'], ids)
+check('six skins', ids == ['cassette', 'boombox', 'turntable', 'hifi', 'musicbox', 'radio'], ids)
 for sid in ids:
     ok, worst, why = True, 0, ''
     for st in states:
@@ -125,8 +125,8 @@ for sid in ids:
     check(f'{sid}: controls and title area on the player', ok, why)
     check(f'{sid}: under 600 boxes', worst < 600, worst)
 nxt, seen = 'cassette', []
-for _ in range(4): nxt = D.next(nxt); seen.append(nxt)
-check('next cycles all skins', seen == ['boombox', 'turntable', 'hifi', 'cassette'], seen)
+for _ in range(6): nxt = D.next(nxt); seen.append(nxt)
+check('next cycles all skins', seen == ['boombox', 'turntable', 'hifi', 'musicbox', 'radio', 'cassette'], seen)
 check('unknown skin -> cassette', D.next('nope') == 'cassette' and not D.valid('nope'))
 import math
 pts = [D.stylus(p / 10) for p in range(11)]
@@ -134,6 +134,31 @@ arm = [math.dist(pt, (60, 12)) for pt in pts]
 rad = [math.dist(pt, (28, 32)) for pt in pts]
 check('stylus: arm length holds', all(abs(a - 32) <= 1.5 for a in arm), arm)
 check('stylus: moves in across the record', rad[0] > 19 and rad[-1] < 9 and all(rad[i] >= rad[i + 1] - 1 for i in range(10)), rad)
+
+# --- clock faces: every face, portrait and landscape, through the day, within the draw budget
+lua.execute('''ctx = { fonts = {}, device = { battery = function() return { percent = 60 } end } }
+for _, n in ipairs({ 'small', 'medium', 'large' }) do ctx.fonts[n] = { measure = function(_, s) return #s * 12 end } end''')
+FA = req('faces')
+count = lua.eval('''function(F, id, cx, cy, bw, bh, t)
+  local n, out = 0, false
+  local g = setmetatable({}, { __index = function(_, k) return function(_, x, y, w, h)
+    n = n + 1
+    if k == 'rect' and (x < cx - bw // 2 - 2 or y < cy - bh // 2 - 2 or x + w > cx + bw // 2 + 2 or y + h > cy + bh // 2 + 2) then out = true end
+  end end })
+  F.draw(id, g, cx, cy, bw, bh, t)
+  return n, out
+end''')
+faces = [f.id for f in lst(FA.list)]
+check('holiday faces listed', 'globe' in faces and 'sweater' in faces, faces)
+for fid in faces:
+    worst, outside = 0, False
+    for t in (0, 3600 * 9 + 41 * 60, 3600 * 13 + 7 * 60, 3600 * 23 + 59 * 60):
+        for box in ((240, 250, 400, 360), (200, 240, 370, 430)):    # portrait, landscape
+            n, out = count(FA, fid, *box, t)
+            worst = max(worst, n); outside = outside or (out and fid in ('globe', 'sweater'))
+    check(f'face {fid}: under 900 draw commands', worst < 900, worst)
+    if fid in ('globe', 'sweater'): check(f'face {fid}: stays in its box', not outside)
+check('time words', FA.time_words(3600 * 14 + 15 * 60) == "It's quarter past two.", FA.time_words(3600 * 14 + 15 * 60))
 
 print(f'\n{ran[0] - len(fails)}/{ran[0]} media and pixel tests passed')
 sys.exit(1 if fails else 0)

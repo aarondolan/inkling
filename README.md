@@ -21,7 +21,9 @@ appear. Everything else waits in a list you open when you choose, and attention-
 - **Interruptions:** see which apps notify you most, and hide them in one tap.
 - **Music:** an 8-bit player for whatever your iPhone is playing, in four skins (cassette,
   boombox, turntable, hi-fi), plus play/pause and skip right on the clock.
-- **14 clock faces,** classic to 8-bit to cyberpunk, in portrait or landscape.
+- **16 clock faces,** classic to 8-bit to cyberpunk, plus two for the holidays, in portrait or landscape.
+- **Lock screen and widgets:** your clock face while the reader is locked, and Clock, Up next,
+  Focus and Interruptions widgets for the home screen.
 - **Private and offline:** no account, no cloud. Your phone talks to the reader over Bluetooth,
   and message text is never saved.
 
@@ -51,9 +53,35 @@ That's it: the clock appears with **Live from your iPhone** at the bottom. The
 Tap **Music** for an 8-bit player showing what's playing on your iPhone: any app, over the same
 Bluetooth pairing. Play, pause, skip and change the volume from the screen or the side buttons.
 Tap the skin's name at the top, or long-press the player, to switch between Cassette, Boombox,
-Turntable and Hi-Fi. While music plays, the clock shows small controls and the song's title.
+Turntable, Hi-Fi, Music box and Radio. While music plays, the clock shows small controls and the song's title.
 
 <img src="docs/images/music-skins.png" alt="The music player's four skins: cassette, boombox, turntable and hi-fi" width="100%">
+
+## Holidays
+
+Two holiday faces (Snow globe and Sweater), two holiday players (Music box and Radio), and the
+new lock screen:
+
+<img src="docs/images/holiday.png" alt="The lock screen with the snow globe face, the sweater face, and the music box and radio players" width="100%">
+
+<p>
+  <img src="docs/images/holiday/face-snow-globe-landscape.png" width="400" alt="The snow globe face in landscape">
+  <img src="docs/images/holiday/lock-sweater.png" width="240" alt="The lock screen with the sweater face">
+</p>
+
+More in [docs/images/holiday](docs/images/holiday): each face in portrait and landscape, both
+players, and the lock screen with each face.
+
+## Lock screen and widgets
+
+**Settings → Lock screen → Inkling** shows your clock face while the reader is locked, with the
+date, your next event, and how many people needed you when you left Inkling. The reader turns
+Bluetooth off while it's locked, so the lock screen can't receive new notifications: open Inkling
+to catch up.
+
+On the home screen, add Inkling's widgets: **Clock**, **Up next** (today's events from your
+calendar), **Focus** and **Interruptions**. They update by themselves; Up next and Interruptions
+catch up each time you open Inkling.
 
 ## Clock faces
 
