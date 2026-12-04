@@ -37,6 +37,9 @@ end
 function fake:invalidate() end
 fake.gc = { collect = function() end }
 fake.net = { request = function(_, req, fn) return {} end }
+local awake = { calls = {}, charging = false }        -- the battery and keep_awake (API 2.18)
+fake.device = { battery = function() return { percent = 80, charging = awake.charging } end,
+                keep_awake = function(_, ms) awake.calls[#awake.calls + 1] = ms end }
 function conn:discover(cb) cb(fake, conn, {}) end
 local sub_ok, sub_fail = { v = true }, { v = nil }
 function conn:subscribe(uuid, on, cb)
@@ -121,6 +124,8 @@ end
 
 return {
   files = files, fake = fake, run_timers = run_timers, screen_text = screen_text,
+  awake_calls = function() local t = {} for i, v in ipairs(awake.calls) do t[i] = v end; return table.concat(t, ' ') end,
+  set_charging = function(v) awake.charging = v end,
   ns = ns, ds = ds, writes = writes,
   connect = function() cbs.on_connect(fake, conn) end,
   app_writes = function(app) return app_writes[app] or 0 end,
@@ -391,6 +396,23 @@ H.connect(); H.run_timers(15000)
 t, _ = H.screen_text()
 check('setup watchdog -> offline (I4)', "Can't see your phone" in t, t)
 check('no message text on disk', all('Hi, call' not in str(v) for v in H.files.values()), dict(H.files))
+
+# staying awake: on battery by default nothing is held; Settings -> Stay awake changes it
+check('on battery: reader not held awake', H.awake_calls() == '', H.awake_calls())
+H.connect(); H.run_timers(3500)
+while H.back_key(): pass                             # back to the clock
+H.tap_text('Settings'); H.tap_text('Stay awake'); t, _ = H.screen_text()
+check('stay awake screen', 'While charging' in t and 'Always' in t and 'Never' in t and 'Not charging now.' in t, t)
+H.tap_text('Always')
+check('always -> held 10 min', H.awake_calls() == '600000' and H.files['awake.txt'] == 'always', (H.awake_calls(), H.files['awake.txt']))
+H.tap_text('Never')
+check('never -> one cancel', H.awake_calls() == '600000 0', H.awake_calls())
+H.tap_text('Never')
+check('never again -> no more cancels (a cancel counts as a touch)', H.awake_calls() == '600000 0', H.awake_calls())
+H.set_charging(True); H.tap_text('While charging')
+check('while charging + plugged in -> held', H.awake_calls() == '600000 0 600000', H.awake_calls())
+H.set_charging(False); H.run_timers(300000)
+check('unplugged -> released at the next check', H.awake_calls().endswith('600000 0'), H.awake_calls())
 
 total = ran[0]
 print(f'{total - len(fails)}/{total} smoke checks passed' + (' (numeric handles)' if NUMERIC else ''))

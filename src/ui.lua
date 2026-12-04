@@ -518,6 +518,7 @@ end
 local SETTINGS = {
   { 'Display', 'Clock face and screen orientation', 'styles' },
   { 'Music player', 'Cassette, boombox, turntable or hi-fi', 'deck_skins' },
+  { 'Stay awake', 'Keep the reader on so Inkling stays connected', 'awake' },
   { 'Rules', 'Who always shows, who can wait, hidden apps', 'rules' },
   { 'Insights', 'Which apps interrupt you most', 'insights' },
   { 'Pair iPhone', 'Pair again, or pair a new phone', 'setup' },
@@ -625,6 +626,28 @@ function U.deck_screen(g, skins, current)
     y = y + 48
   end
   text(g, M, y + 20, fit('Or long-press the player, or tap its name at the top.', 'small', W - 2 * M), 'small')
+  return hits
+end
+
+local AWAKE = { { 'charging', 'While charging' }, { 'always', 'Always' }, { 'never', 'Never' } }
+function U.awake_screen(g, mode, plugged)
+  local hits = {}
+  g:clear()
+  back(g, hits, 'settings')
+  text(g, M, 84, 'Stay awake', 'large')
+  local y = 150
+  for _, a in ipairs(AWAKE) do
+    choice(g, hits, M, y, a[2], a[1] == mode, 'awake_set', a[1])
+    y = y + 48
+  end
+  y = y + 20
+  local notes = { 'The reader turns itself off when nobody touches it, and Inkling goes with it.',
+                  'Always keeps it on when running on battery too, which drains it faster.',
+                  plugged and 'Charging now.' or 'Not charging now.' }
+  for _, n in ipairs(notes) do
+    for _, l in ipairs(C.wrap(F('small'), n, W - 2 * M)) do text(g, M, y, l, 'small'); y = y + 26 end
+    y = y + 10
+  end
   return hits
 end
 

@@ -125,6 +125,10 @@ becomes small controls: previous, play/pause, next, then the title. Tap the titl
 
 - **Display**: clock face and screen orientation.
 - **Music player**: the player's skin.
+- **Stay awake**: the reader turns itself off when nobody touches it, and Inkling (and the link to
+  your phone) goes with it. **While charging** (the default) keeps it on when plugged in;
+  **Always** keeps it on when running on battery too, which drains it faster; **Never** leaves it
+  to the reader's own setting.
 - **Rules**: everything you set with Always show, Can wait and Hide. Tap a rule to remove it.
 - **Insights**: which apps interrupt you most.
 - **Pair iPhone**: pair again, or pair a different phone.

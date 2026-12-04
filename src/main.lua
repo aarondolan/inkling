@@ -59,6 +59,28 @@ end
 local function write(name, s) pcall(function() ctx.storage:write(name, s) end) end
 local function save_rules() write('rules.txt', L.rules_text(rules)) end
 
+------------------------------------------------------------------ staying awake
+-- The reader powers off when nobody touches it, which ends Inkling and drops the phone. Keep it
+-- awake with ctx.device:keep_awake (API 2.18): a 10-minute hold renewed every 5 minutes, while
+-- charging (the default), always, or never. Cancelling counts as a touch on the host, so it is
+-- sent only when the hold goes from on to off.
+local AWAKE_MODES = { charging = true, always = true, never = true }
+local awake_mode, awake_on = 'charging', false
+local function charging()
+  local ok, b = pcall(function() return ctx.device:battery() end)
+  return ok and type(b) == 'table' and b.charging == true
+end
+local function stay_awake()
+  local on = awake_mode == 'always' or (awake_mode == 'charging' and charging())
+  if on then pcall(function() ctx.device:keep_awake(10 * 60 * 1000) end)
+  elseif awake_on then pcall(function() ctx.device:keep_awake(0) end) end
+  awake_on = on
+end
+local function awake_tick()
+  stay_awake()
+  pcall(function() ctx:after(5 * 60 * 1000, awake_tick) end)
+end
+
 ------------------------------------------------------------------ calendar
 local function next_event(t)
   for _, ev in ipairs(events or {}) do
@@ -150,6 +172,9 @@ function on_load(c)
   if st and U.FACES.known[st] then U.style = st end
   local sk = (read('deck.txt') or ''):match('%a+')
   if sk and D.valid(sk) then D.skin = sk end
+  local aw = (read('awake.txt') or ''):match('%a+')
+  if aw and AWAKE_MODES[aw] then awake_mode = aw end
+  awake_tick()
   local o = (read('orientation.txt') or ''):match('[%a_]+')
   if o and o ~= 'portrait' then
     if apply_orientation(o) then U.orientation = o else home_note = "This reader didn't rotate." end
@@ -190,6 +215,8 @@ function on_draw(c, g)
       hits = U.settings(g)
     elseif screen == 'styles' then
       hits = U.style_screen(g)
+    elseif screen == 'awake' then
+      hits = U.awake_screen(g, awake_mode, charging())
     elseif screen == 'deck_skins' then
       hits = U.deck_screen(g, D.SKINS, D.skin)
     elseif screen == 'rules' then
@@ -282,6 +309,8 @@ local function act(h)
   elseif a == 'styles' then screen = 'styles'
   elseif a == 'style' then U.style = it; write('style.txt', it)
   elseif a == 'deck_skins' then screen = 'deck_skins'
+  elseif a == 'awake' then screen = 'awake'
+  elseif a == 'awake_set' and AWAKE_MODES[it] then awake_mode = it; write('awake.txt', it); stay_awake()
   elseif a == 'deck_skin' then D.skin = (it and D.valid(it)) and it or D.next(D.skin); write('deck.txt', D.skin)
   elseif a == 'orient' then
     if apply_orientation(it) then U.orientation = it; write('orientation.txt', it); home_note = nil
@@ -315,7 +344,8 @@ end
 
 -- where the Back button goes from each screen (the clock is the top; Back there leaves Inkling)
 local PARENT = { app = 'others', styles = 'settings', rules = 'settings', insights = 'settings',
-                 setup = 'settings', deck_skins = 'settings' }
+                 setup = 'settings', deck_skins = 'settings',
+                 awake = 'settings' }
 
 -- the host closes the app on Back unless on_input answers true: every screen but the clock keeps it
 function on_input(c, ev)
